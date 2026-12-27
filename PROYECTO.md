@@ -87,10 +87,19 @@ Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con
 `new Board(alJugar)` crea el tablero y `board.show({ position, lastMove, bottom, playable })` lo pinta. Solo avisa de jugadas legales, y al pintar otra posición cancela lo que se estuviera arrastrando. Se maneja con ratón, dedo o teclado (flechas, Intro y Escape).
 
 - `src/ui/layout.ts`: cálculos sin pantalla, como casillas, animaciones y capturas. Son los que llevan pruebas.
-- `src/ui/pieces.ts`: las figuras, dibujadas para Jaque.
+- `src/ui/pieces.ts`: los nombres de las figuras y cómo se pintan.
+- `tools/render-figures.ts`: esculpe las figuras en 3D y genera sus imágenes en `src/ui/figures/` con `npm run figures`. Si se cambia el encuadre, hay que cambiarlo también en `styles.css`.
 - `src/ui/main.ts`: la página. Por ahora se mueven los dos bandos y la partida no se guarda. Faltan el rival, las pistas y abandonar.
 
 Comprobado en Chrome de escritorio, con el dedo simulado y tamaños de 320 a 1920 píxeles de ancho. Falta probarlo en un móvil real y en Safari.
+
+### Aspecto
+
+Nada de diseño plano: un patio con azulejos, de día o de noche según el tema del dispositivo.
+
+- **Figuras:** porcelana y cobalto con detalles de latón, vistas desde arriba en diagonal. Son más altas que su casilla y las de delante tapan un poco a las de detrás. No reciben toques: los recibe la casilla.
+- **Tablero:** losetas de barro y arena con cenefa de azulejo. Turquesa para la pieza elegida y la última jugada, estrellas de ocho puntas para los destinos, esquinas para las capturas y rojo para el jaque.
+- **Movimiento:** las figuras se levantan y saltan. Si el dispositivo pide menos movimiento, no se anima nada.
 
 ## 4. Decisiones técnicas
 
@@ -139,7 +148,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - Se marcan la última jugada, el jaque y las casillas de destino.
 - Se ven las piezas capturadas y la lista de jugadas en notación española.
 - Se puede girar el tablero.
-- La pista va en dos pasos: primero señala la pieza y después la jugada **[sin confirmar]**.
+- La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
 - Si el rival está pensando y se deshace o se sale de la partida, su búsqueda se cancela.
 

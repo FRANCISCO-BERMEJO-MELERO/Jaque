@@ -1,7 +1,7 @@
 import { fileOf, isCapture, isInCheck, legalMoves, rankOf, squareName } from '../rules/index.ts';
 import type { Color, Move, Position, Promotion, Square } from '../rules/index.ts';
 import { flipCell, pieceOrigins, squareAt } from './layout.ts';
-import { PIECE_NAMES, pieceName, pieceSvg } from './pieces.ts';
+import { PIECE_NAMES, figureHtml, pieceName } from './pieces.ts';
 
 export interface BoardView {
   readonly position: Position;
@@ -86,6 +86,8 @@ export class Board {
   #place(figure: HTMLElement, square: Square): void {
     const cell = flipCell(square, this.#view!.bottom);
     figure.style.transform = `translate(${(cell & 7) * 100}%, ${(cell >> 3) * 100}%)`;
+    // Las figuras son altas: las de delante tapan a las de detrás.
+    figure.style.setProperty('--row', String(cell >> 3));
   }
 
   #moveFigures(before: Position | null, after: Position): void {
@@ -102,13 +104,22 @@ export class Board {
       const kind = piece.color + piece.type;
       if (figure.dataset.kind !== kind) {
         figure.dataset.kind = kind;
-        figure.innerHTML = pieceSvg(piece.type, piece.color);
+        figure.innerHTML = figureHtml(piece.type, piece.color);
       }
-      // La que se mueve pasa por encima de las demás.
       figure.classList.toggle('moving', !stays);
       this.#figures.set(square, figure);
     });
-    for (const figure of old.values()) figure.remove();
+    for (const figure of old.values()) this.#remove(figure);
+  }
+
+  /** Retira una figura capturada cuando acaba de desvanecerse. */
+  #remove(figure: HTMLElement): void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      figure.remove();
+      return;
+    }
+    figure.classList.add('gone');
+    figure.addEventListener('animationend', () => figure.remove(), { once: true });
   }
 
   #createFigure(): HTMLElement {
@@ -121,6 +132,7 @@ export class Board {
   #select(square: Square | null): void {
     this.#selected = square;
     this.#moves = square === null ? [] : legalMoves(this.#view!.position, square);
+    for (const [at, figure] of this.#figures) figure.classList.toggle('lifted', at === square);
     this.#paintCells();
   }
 
@@ -217,8 +229,8 @@ export class Board {
     const half = box.width / 16;
     const x = event.clientX - box.left - half;
     // Con el dedo, la figura crece y sube para que no quede tapada.
-    const y = event.clientY - box.top - half * (press.touch ? 2.2 : 1);
-    press.figure.style.transform = `translate(${x}px, ${y}px) scale(${press.touch ? 1.7 : 1.1})`;
+    const y = event.clientY - box.top - half * (press.touch ? 2 : 1);
+    press.figure.style.transform = `translate(${x}px, ${y}px) scale(${press.touch ? 1.5 : 1.12})`;
     const over = this.#squareUnder(event);
     this.#cells.forEach((cell, index) => {
       cell.classList.toggle('over', this.#squareOf(index) === over && this.#moves.some(({ to }) => to === over));
@@ -300,7 +312,7 @@ export class Board {
       const button = document.createElement('button');
       button.type = 'button';
       button.setAttribute('aria-label', PIECE_NAMES[type]);
-      button.innerHTML = pieceSvg(type, position.turn);
+      button.innerHTML = figureHtml(type, position.turn);
       button.style.left = `${(cell & 7) * 12.5}%`;
       button.style.top = `${(fromTop ? index : 7 - index) * 12.5}%`;
       button.addEventListener('click', () => this.#onMove(move));

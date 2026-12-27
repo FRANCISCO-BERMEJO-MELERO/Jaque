@@ -2,7 +2,7 @@ import { Game, opposite } from '../rules/index.ts';
 import type { Color, DrawReason, GameStatus } from '../rules/index.ts';
 import { Board } from './board.ts';
 import { capturedBy, materialLead } from './layout.ts';
-import { PIECE_NAMES, pieceSvg } from './pieces.ts';
+import { PIECE_NAMES, figureHtml } from './pieces.ts';
 
 const SIDES: Readonly<Record<Color, string>> = { w: 'blancas', b: 'negras' };
 
@@ -21,10 +21,10 @@ function describe(status: GameStatus, turn: Color): string {
 
 const app = document.querySelector<HTMLElement>('#app')!;
 app.innerHTML = `
-  <h1>Jaque</h1>
+  <h1 aria-label="Jaque">${[...'JAQUE'].map((letter) => `<span aria-hidden="true">${letter}</span>`).join('')}</h1>
   <div class="table">
     <div class="tray" data-tray="top"></div>
-    <div data-board></div>
+    <div class="frame"><div data-board></div></div>
     <div class="tray" data-tray="bottom"></div>
   </div>
   <aside class="panel">
@@ -58,7 +58,7 @@ function renderTray(tray: HTMLElement, color: Color): void {
   const names = pieces.map((type) => PIECE_NAMES[type]).join(', ');
   tray.innerHTML = `<span class="side">${color === 'w' ? 'Blancas' : 'Negras'}</span>`
     + `<span class="captured" role="img" aria-label="${names ? `Ha capturado: ${names}` : 'Sin capturas'}">`
-    + pieces.map((type) => pieceSvg(type, opposite(color))).join('')
+    + pieces.map((type) => figureHtml(type, opposite(color))).join('')
     + `</span>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}`;
   tray.classList.toggle('active', game.status.kind === 'playing' && game.position.turn === color);
 }
