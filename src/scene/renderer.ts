@@ -10,6 +10,7 @@ import {
 
 interface Mesh { readonly vao: WebGLVertexArrayObject; readonly count: number; readonly indexed: boolean; readonly free: () => void }
 interface Program { readonly id: WebGLProgram; readonly at: (name: string) => WebGLUniformLocation | null }
+interface Placed { readonly mesh: Mesh; readonly model: Mat }
 interface Target { readonly fbo: WebGLFramebuffer; readonly texture: WebGLTexture; readonly width: number; readonly height: number }
 
 export interface Speck {
@@ -74,6 +75,8 @@ export class Renderer {
   #motes: Speck[] = [];
   #sunView: Mat = pose({});
   #shadowFresh = false;
+  /** Lo que se movía al calcular las últimas sombras: mientras no cambie, siguen valiendo. */
+  #shadowed: readonly Placed[] = [];
   #drawn: [readonly Solid[], readonly Solid[]] = [[], []];
   #wipe = 1;
   #time = 20;
@@ -374,51 +377,50 @@ export class Renderer {
     this.#resize();
     this.#aim();
     const light = this.hour === 'propia' ? this.#arena.light : HOURS[this.hour].light;
-    const drawAll = (program: Program, live: boolean, scenery: boolean): void => {
-      gl.uniformMatrix4fv(program.at('uModel'), false, pose({}));
-      if (scenery) this.#paint(this.#scenery!);
-      if (!live) return;
-      this.#built!.movers.forEach(({ motion }, i) => {
-        gl.uniformMatrix4fv(program.at('uModel'), false, pose(motion(this.#time)));
-        this.#paint(this.#movers[i]!);
-      });
+    const fixed = pose({});
+    const movers = this.#built.movers.map(({ motion }, i): Placed => ({ mesh: this.#movers[i]!, model: pose(motion(this.#time)) }));
+    const figures = solids.map(({ kind, place }): Placed => ({ mesh: this.#solids.get(kind)!, model: this.#stand(place) }));
+    const bits = chunks.map(({ place }): Placed => ({ mesh: this.#chunk, model: pose(place) }));
+    const drawPlaced = (program: Program, { mesh, model }: Placed): void => {
+      gl.uniformMatrix4fv(program.at('uModel'), false, model);
+      this.#paint(mesh);
     };
-    const drawSolids = (program: Program, shaded: boolean): void => {
+    const drawSolids = (): void => {
+      const { at } = this.#world;
       const set = FIGURES[this.figures];
-      for (const [list, chunk] of [[solids, true], [chunks, false]] as const) for (const { kind, color, place, hint, flash } of list) {
-        if (shaded) {
-          const look = set[color];
-          gl.uniform3fv(program.at('uFig'), look.color);
-          gl.uniform3fv(program.at('uFigGrain'), look.grain);
-          gl.uniform3fv(program.at('uFigGlow'), look.glow);
-          gl.uniform2f(program.at('uFigKind'), look.kind, look.gloss);
-          gl.uniform3fv(program.at('uMetal'), set.metal);
-          gl.uniform3fv(program.at('uHint'), hint ?? [0, 0, 0]);
-          gl.uniform1f(program.at('uFlash'), flash ?? 0);
-        }
-        gl.uniformMatrix4fv(program.at('uModel'), false, chunk ? this.#stand(place) : pose(place));
-        this.#paint(chunk ? this.#solids.get(kind)! : this.#chunk);
-      }
-      if (shaded) gl.uniform1f(program.at('uFlash'), 0);
+      gl.uniform3fv(at('uMetal'), set.metal);
+      for (const [list, placed] of [[solids, figures], [chunks, bits]] as const) list.forEach(({ color, hint, flash }, i) => {
+        const look = set[color];
+        gl.uniform3fv(at('uFig'), look.color);
+        gl.uniform3fv(at('uFigGrain'), look.grain);
+        gl.uniform3fv(at('uFigGlow'), look.glow);
+        gl.uniform2f(at('uFigKind'), look.kind, look.gloss);
+        gl.uniform3fv(at('uHint'), hint ?? [0, 0, 0]);
+        gl.uniform1f(at('uFlash'), flash ?? 0);
+        drawPlaced(this.#world, placed[i]!);
+      });
+      gl.uniform1f(at('uFlash'), 0);
     };
 
     /** Un casco algo más grande del que solo se ve la cara de atrás: asoma como un contorno. */
     const drawInk = (): void => {
-      const at = (name: string): WebGLUniformLocation | null => this.#world.at(name);
+      const { at } = this.#world;
       const pixel = (2 * FOV * Math.hypot(...this.#eye)) / Math.max(1, this.canvas.clientHeight);
       gl.uniform1f(at('uGrow'), clamp(pixel * 1.5, 0.008, 0.032));
       gl.cullFace(gl.FRONT);
-      for (const { kind, color, place, hint } of solids) {
+      solids.forEach(({ color, hint }, i) => {
         gl.uniform4f(at('uInk'), ...(hint ?? INK[color]), 1);
-        gl.uniformMatrix4fv(at('uModel'), false, this.#stand(place));
-        this.#paint(this.#solids.get(kind)!);
-      }
+        drawPlaced(this.#world, figures[i]!);
+      });
       gl.cullFace(gl.BACK);
       gl.uniform1f(at('uGrow'), 0);
       gl.uniform4f(at('uInk'), 0, 0, 0, 0);
     };
 
-    // Sombras: las del escenario se guardan y solo se repiten las de lo que se mueve.
+    // Sombras: las del escenario se guardan. Las de lo que se mueve se repiten solo si algo ha cambiado de sitio.
+    const moving = [...movers, ...figures, ...bits];
+    const settled = this.#shadowFresh && moving.length === this.#shadowed.length
+      && moving.every(({ mesh, model }, i) => mesh === this.#shadowed[i]!.mesh && model.every((value, k) => value === this.#shadowed[i]!.model[k]));
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.useProgram(this.#shadowing.id);
@@ -430,17 +432,17 @@ export class Renderer {
       gl.uniformMatrix4fv(this.#shadowing.at('uView'), false, this.#sunView);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowBase.fbo);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      drawAll(this.#shadowing, false, true);
-      this.#paint(this.#board);
+      for (const mesh of [this.#scenery, this.#board]) drawPlaced(this.#shadowing, { mesh, model: fixed });
       this.#shadowFresh = true;
     }
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#shadowBase.fbo);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#shadowLive.fbo);
-    gl.blitFramebuffer(0, 0, SHADOW, SHADOW, 0, 0, SHADOW, SHADOW, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowLive.fbo);
-    gl.uniformMatrix4fv(this.#shadowing.at('uView'), false, this.#sunView);
-    drawAll(this.#shadowing, true, false);
-    drawSolids(this.#shadowing, false);
+    if (!settled) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#shadowBase.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#shadowLive.fbo);
+      gl.blitFramebuffer(0, 0, SHADOW, SHADOW, 0, 0, SHADOW, SHADOW, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowLive.fbo);
+      for (const one of moving) drawPlaced(this.#shadowing, one);
+      this.#shadowed = moving;
+    }
 
     // Escena
     const { width, height } = this.#scene!;
@@ -467,11 +469,10 @@ export class Renderer {
     gl.uniform1f(this.#world.at('uFlash'), 0);
     // De delante hacia atrás: lo que queda tapado se descarta antes de calcular su luz, que es lo caro.
     gl.enable(gl.CULL_FACE);
-    drawSolids(this.#world, true);
+    drawSolids();
     drawInk();
-    gl.uniformMatrix4fv(this.#world.at('uModel'), false, pose({}));
-    this.#paint(this.#board);
-    drawAll(this.#world, true, true);
+    for (const one of movers) drawPlaced(this.#world, one);
+    for (const mesh of [this.#board, this.#scenery]) drawPlaced(this.#world, { mesh, model: fixed });
     gl.disable(gl.CULL_FACE);
 
     if (this.#sea && this.#arena.liquid) {
