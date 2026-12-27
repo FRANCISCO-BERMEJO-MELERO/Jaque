@@ -11,3 +11,7 @@ npm run typecheck
 ```
 
 El diseño completo está en [PROYECTO.md](PROYECTO.md).
+
+## Licencia
+
+[GPLv3](LICENSE).
