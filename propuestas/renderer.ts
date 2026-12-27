@@ -1,0 +1,612 @@
+import { ARENAS, FIGURES, HOURS, TILES, raise } from './arenas.ts';
+import type { Arena, ArenaName, BuiltArena, FigureName, HourName, TileName } from './arenas.ts';
+import { Builder, KIND, STRIDE } from './builder.ts';
+import { add, clamp, cross, dot, lerp, multiply, ortho, perspective, pose, smooth, view } from './math.ts';
+import type { Mat, Pose, Vec } from './math.ts';
+import {
+  BLUR_FRAGMENT, FINAL_FRAGMENT, LIQUID_FRAGMENT, PARTICLE_FRAGMENT, PARTICLE_VERTEX, SCREEN_VERTEX, SHADOW_FRAGMENT,
+  SHADOW_VERTEX, WORLD_FRAGMENT, WORLD_VERTEX,
+} from './shaders.ts';
+
+interface Mesh { readonly vao: WebGLVertexArrayObject; readonly count: number; readonly indexed: boolean; readonly free: () => void }
+interface Program { readonly id: WebGLProgram; readonly at: (name: string) => WebGLUniformLocation | null }
+interface Target { readonly fbo: WebGLFramebuffer; readonly texture: WebGLTexture; readonly width: number; readonly height: number }
+
+export interface Speck {
+  x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  age: number; readonly life: number; readonly size: number; readonly color: Vec;
+  /** 0 brilla sobre lo que tiene detrás; 1 lo tapa. */
+  readonly solid: number; readonly gravity: number; readonly drag: number; readonly grow: number;
+}
+export interface Solid {
+  readonly kind: string; readonly color: 'w' | 'b'; readonly place: Pose; readonly hint?: Vec; readonly flash?: number;
+}
+
+const FOV = Math.tan((15 * Math.PI) / 180);
+const SHADOW = 2048;
+
+/** Dibuja el escenario, el tablero y las figuras. No sabe nada de ajedrez. */
+export class Renderer {
+  readonly specks: Speck[] = [];
+  readonly canvas: HTMLCanvasElement;
+  readonly marks = new Uint8Array(64 * 4);
+  tiles: TileName = 'barro';
+  figures: FigureName = 'porcelana';
+  hour: HourName = 'propia';
+  /** Giro y altura de la cámara, en radianes. */
+  yaw = 0;
+  pitch = 0.78;
+  zoom = 1;
+  shake = 0;
+  quality = 1;
+  readonly #gl: WebGL2RenderingContext;
+  readonly #world: Program;
+  readonly #liquid: Program;
+  readonly #shadowing: Program;
+  readonly #particles: Program;
+  readonly #blur: Program;
+  readonly #final: Program;
+  readonly #hdr: boolean;
+  readonly #board: Mesh;
+  readonly #chunk: Mesh;
+  readonly #solids = new Map<string, Mesh>();
+  readonly #points = new Map<string, Float32Array>();
+  readonly #shadowBase: Target;
+  readonly #shadowLive: Target;
+  readonly #marksTexture: WebGLTexture;
+  readonly #glyphs: WebGLTexture;
+  readonly #cloud: { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
+  readonly #empty: WebGLVertexArrayObject;
+  #samples: { fbo: WebGLFramebuffer; buffers: WebGLRenderbuffer[] } | null = null;
+  #scene: Target | null = null;
+  #glow: [Target, Target] | null = null;
+  #before: { texture: WebGLTexture } | null = null;
+  #arena: Arena = ARENAS.patio;
+  #built: BuiltArena | null = null;
+  #scenery: Mesh | null = null;
+  #sea: Mesh | null = null;
+  #movers: Mesh[] = [];
+  #motes: Speck[] = [];
+  #sunView: Mat = pose({});
+  #shadowFresh = false;
+  #drawn: [readonly Solid[], readonly Solid[]] = [[], []];
+  #wipe = 1;
+  #time = 20;
+  #eye: Vec = [0, 10, 10];
+  #forward: Vec = [0, -1, 0];
+  #matrix: Mat = pose({});
+
+  constructor(canvas: HTMLCanvasElement, figures: ArrayBuffer) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('Este navegador no tiene WebGL 2');
+    this.#gl = gl;
+    this.#hdr = Boolean(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
+    this.#world = this.#program(WORLD_VERTEX, WORLD_FRAGMENT);
+    this.#liquid = this.#program(WORLD_VERTEX, LIQUID_FRAGMENT);
+    this.#shadowing = this.#program(SHADOW_VERTEX, SHADOW_FRAGMENT);
+    this.#particles = this.#program(PARTICLE_VERTEX, PARTICLE_FRAGMENT);
+    this.#blur = this.#program(SCREEN_VERTEX, BLUR_FRAGMENT);
+    this.#final = this.#program(SCREEN_VERTEX, FINAL_FRAGMENT);
+    this.#shadowBase = this.#depthTarget();
+    this.#shadowLive = this.#depthTarget();
+    this.#empty = gl.createVertexArray();
+    this.#cloud = { vao: gl.createVertexArray(), buffer: gl.createBuffer() };
+    gl.bindVertexArray(this.#cloud.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#cloud.buffer);
+    for (const i of [0, 1]) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16);
+    }
+
+    const b = new Builder(7);
+    for (let i = 0; i < 64; i++) {
+      const [file, row] = [i & 7, i >> 3];
+      b.at({ x: file - 3.5, z: row - 3.5, y: -0.3 }, () => b.box(0.985, 0.3, 0.985, [(file + row) % 2, 0, 0], { kind: KIND.tile }, 0.03));
+    }
+    this.#board = this.#mesh(b.mesh());
+    const c = new Builder(5);
+    c.ball(1, [0, 0, 0], { rough: 0.55, detail: 5, flat: true, kind: KIND.figure, glow: 1 });
+    this.#chunk = this.#mesh(c.mesh());
+    this.#loadFigures(figures);
+
+    this.#marksTexture = this.#texture(8, 8, null, gl.NEAREST);
+    const letters = document.createElement('canvas');
+    letters.width = 1024;
+    letters.height = 64;
+    const context = letters.getContext('2d')!;
+    context.fillStyle = '#fff';
+    context.font = '700 54px Georgia, serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    [...'abcdefgh12345678'].forEach((letter, i) => context.fillText(letter, i * 64 + 32, 34));
+    this.#glyphs = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.#glyphs);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  // Preparación
+
+  #program(vertex: string, fragment: string): Program {
+    const gl = this.#gl;
+    const id = gl.createProgram();
+    for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader');
+      gl.attachShader(id, shader);
+    }
+    gl.linkProgram(id);
+    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(id) ?? 'Programa');
+    const known = new Map<string, WebGLUniformLocation | null>();
+    return {
+      id,
+      at: (name) => {
+        if (!known.has(name)) known.set(name, gl.getUniformLocation(id, name));
+        return known.get(name)!;
+      },
+    };
+  }
+
+  #mesh(data: Float32Array): Mesh {
+    const gl = this.#gl;
+    const vao = gl.createVertexArray();
+    const buffer = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    for (const [i, size, offset] of [[0, 3, 0], [1, 3, 3], [2, 3, 6], [3, 4, 9]] as const) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, offset * 4);
+    }
+    return { vao, count: data.length / STRIDE, indexed: false, free: () => { gl.deleteVertexArray(vao); gl.deleteBuffer(buffer); } };
+  }
+
+  /** Lee las mallas que deja preparadas bake.ts. */
+  #loadFigures(file: ArrayBuffer): void {
+    const gl = this.#gl;
+    const data = new DataView(file);
+    let at = 0;
+    for (const name of 'pnbrqk') {
+      const [vertices, indices] = [data.getUint32(at, true), data.getUint32(at + 4, true)];
+      at += 8;
+      const points = new Float32Array(vertices * STRIDE);
+      for (let i = 0; i < vertices; i++, at += 10) {
+        for (let k = 0; k < 3; k++) {
+          points[i * STRIDE + k] = data.getInt16(at + k * 2, true) / 10_000;
+          points[i * STRIDE + 3 + k] = data.getInt8(at + 6 + k) / 127;
+        }
+        points[i * STRIDE + 6] = data.getInt8(at + 9);
+        points[i * STRIDE + 11] = KIND.figure;
+      }
+      const mesh = this.#mesh(points);
+      gl.bindVertexArray(mesh.vao);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(file.slice(at, at + indices * 2)), gl.STATIC_DRAW);
+      at += indices * 2;
+      this.#solids.set(name, { ...mesh, count: indices, indexed: true });
+      this.#points.set(name, points);
+    }
+  }
+
+  #texture(width: number, height: number, format: number | null, filter: number): WebGLTexture {
+    const gl = this.#gl;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    if (format === gl.RGBA16F) gl.texImage2D(gl.TEXTURE_2D, 0, format, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const key of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, key, filter);
+    for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
+    return texture;
+  }
+
+  #target(width: number, height: number): Target {
+    const gl = this.#gl;
+    const texture = this.#texture(width, height, this.#hdr ? gl.RGBA16F : null, gl.LINEAR);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    return { fbo, texture, width, height };
+  }
+
+  #depthTarget(): Target {
+    const gl = this.#gl;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
+    for (const key of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, key, gl.LINEAR);
+    for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    return { fbo, texture, width: SHADOW, height: SHADOW };
+  }
+
+  #resize(): void {
+    const gl = this.#gl;
+    const ratio = Math.min(devicePixelRatio, 2) * this.quality;
+    const width = Math.max(2, Math.round(this.canvas.clientWidth * ratio));
+    const height = Math.max(2, Math.round(this.canvas.clientHeight * ratio));
+    if (this.#scene?.width === width && this.#scene.height === height) return;
+    this.canvas.width = width;
+    this.canvas.height = height;
+    for (const target of [this.#scene, ...(this.#glow ?? [])]) if (target) {
+      gl.deleteFramebuffer(target.fbo);
+      gl.deleteTexture(target.texture);
+    }
+    if (this.#samples) {
+      gl.deleteFramebuffer(this.#samples.fbo);
+      for (const buffer of this.#samples.buffers) gl.deleteRenderbuffer(buffer);
+    }
+    this.#scene = this.#target(width, height);
+    this.#glow = [this.#target(width >> 2 || 1, height >> 2 || 1), this.#target(width >> 2 || 1, height >> 2 || 1)];
+    const format = this.#hdr ? gl.RGBA16F : gl.RGBA8;
+    const best = (kind: number): number => Math.min(4, (gl.getInternalformatParameter(gl.RENDERBUFFER, kind, gl.SAMPLES) as Int32Array)[0] ?? 0);
+    const count = Math.min(best(format), best(gl.DEPTH_COMPONENT24));
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    const buffers = ([[format, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]] as const).map(([kind, slot]) => {
+      const buffer = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, count, kind, width, height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, slot, gl.RENDERBUFFER, buffer);
+      return buffer;
+    });
+    this.#samples = { fbo, buffers };
+  }
+
+  // Escenario
+
+  setArena(name: ArenaName, animate: boolean): void {
+    const gl = this.#gl;
+    if (animate && this.#built) this.#keepPicture();
+    this.#arena = ARENAS[name];
+    this.#built = raise(name);
+    for (const mesh of [this.#scenery, this.#sea, ...this.#movers]) mesh?.free();
+    this.#scenery = this.#mesh(this.#built.scenery);
+    this.#sea = this.#built.liquid ? this.#mesh(this.#built.liquid) : null;
+    this.#movers = this.#built.movers.map(({ mesh }) => this.#mesh(mesh));
+    this.#shadowFresh = false;
+    this.#motes = this.#arena.motes.flatMap(({ color, count, size, rise, drift, bright }) => Array.from({ length: count }, (): Speck => ({
+      x: (Math.random() - 0.5) * 26, y: Math.random() * 6 - 0.5, z: Math.random() * 22 - 14,
+      vx: drift * (Math.random() - 0.5) * 0.6, vy: rise * (0.6 + Math.random() * 0.8), vz: drift * (Math.random() - 0.5) * 0.4,
+      age: Math.random() * 60, life: Infinity, size: size * (0.6 + Math.random() * 0.8), color, solid: bright ? 0 : 0.9, gravity: 0, drag: 0, grow: drift,
+    })));
+    gl.bindVertexArray(null);
+  }
+
+  /** Guarda la imagen actual para que el escenario nuevo se abra paso desde el centro. */
+  #keepPicture(): void {
+    const gl = this.#gl;
+    if (this.#before) gl.deleteTexture(this.#before.texture);
+    const texture = this.#texture(this.canvas.width, this.canvas.height, null, gl.LINEAR);
+    this.draw(0, ...this.#drawn, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    // El lienzo no tiene transparencia: copiarlo a una textura con alfa da error.
+    gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 0, 0, this.canvas.width, this.canvas.height, 0);
+    this.#before = { texture };
+    this.#wipe = 0;
+  }
+
+  refreshShadows(): void {
+    this.#shadowFresh = false;
+  }
+
+  /** Puntos de la superficie de una figura, para deshacerla en partículas. */
+  surface(kind: string, count: number): { readonly at: Vec; readonly brass: boolean }[] {
+    const points = this.#points.get(kind)!;
+    return Array.from({ length: count }, () => {
+      const i = Math.floor(Math.random() * (points.length / STRIDE)) * STRIDE;
+      return { at: [points[i]!, points[i + 1]!, points[i + 2]!], brass: points[i + 6]! > 0 };
+    });
+  }
+
+  // Cámara
+
+  #aim(): void {
+    const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    const [s, c] = [Math.sin(this.pitch), Math.cos(this.pitch)];
+    const forward: Vec = [Math.sin(this.yaw) * -c, -s, Math.cos(this.yaw) * -c];
+    const up: Vec = [Math.sin(this.yaw) * -s, c, Math.cos(this.yaw) * -s];
+    const right = cross(forward, up);
+    const target: Vec = [0, 0, aspect > 1 ? 0.05 : -0.4];
+    // La distancia justa para que quepa el tablero con sus figuras, sea cual sea la pantalla.
+    const wide = aspect > 1 ? 5.3 : 4.35;
+    const above = smooth(0.8, 1.4, this.pitch);
+    let far = 5;
+    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-9, -5.6, above), 6.2] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.9 : 0]) {
+      const p = add([x, y, z], target, -1);
+      const depth = dot(p, forward);
+      far = Math.max(far, Math.abs(dot(p, right)) / (FOV * aspect * 0.985) - depth, Math.abs(dot(p, up)) / (FOV * 0.97) - depth);
+    }
+    const jolt: Vec = [Math.sin(this.#time * 71) * this.shake, Math.cos(this.#time * 83) * this.shake, 0];
+    this.#forward = forward;
+    this.#eye = add(add(target, forward, -far * this.zoom), jolt);
+    this.#matrix = multiply(perspective(FOV, aspect, 2, 120), view(this.#eye, forward, up));
+  }
+
+  /** Rayo que sale de la cámara y pasa por un punto de la pantalla. */
+  ray(clientX: number, clientY: number): { readonly from: Vec; readonly to: Vec } {
+    const box = this.canvas.getBoundingClientRect();
+    const x = ((clientX - box.left) / box.width) * 2 - 1;
+    const y = 1 - ((clientY - box.top) / box.height) * 2;
+    const right = cross(this.#forward, [Math.sin(this.yaw) * -Math.sin(this.pitch), Math.cos(this.pitch), Math.cos(this.yaw) * -Math.sin(this.pitch)]);
+    const up = cross(right, this.#forward);
+    return { from: this.#eye, to: add(add(this.#forward, right, x * FOV * (box.width / box.height)), up, y * FOV) };
+  }
+
+  /** Dónde cae en la pantalla un punto de la escena. */
+  project([x, y, z]: Vec): { x: number; y: number } {
+    const m = this.#matrix;
+    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
+    const box = this.canvas.getBoundingClientRect();
+    return {
+      x: box.left + ((m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w * 0.5 + 0.5) * box.width,
+      y: box.top + (0.5 - (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w * 0.5) * box.height,
+    };
+  }
+
+  // Fotograma
+
+  draw(step: number, solids: readonly Solid[], chunks: readonly Solid[], still = false): void {
+    if (!this.#scenery || !this.#built) return;
+    const gl = this.#gl;
+    this.#drawn = [solids, chunks];
+    this.#time += step;
+    this.shake *= Math.exp(-step * 9);
+    if (this.#wipe < 1) this.#wipe = Math.min(1, this.#wipe + step / 1.15);
+    this.#resize();
+    this.#aim();
+    const light = this.hour === 'propia' ? this.#arena.light : HOURS[this.hour].light;
+    const drawAll = (program: Program, live: boolean, scenery: boolean): void => {
+      gl.uniformMatrix4fv(program.at('uModel'), false, pose({}));
+      if (scenery) this.#paint(this.#scenery!);
+      if (!live) return;
+      this.#built!.movers.forEach(({ motion }, i) => {
+        gl.uniformMatrix4fv(program.at('uModel'), false, pose(motion(this.#time)));
+        this.#paint(this.#movers[i]!);
+      });
+    };
+    const drawSolids = (program: Program, shaded: boolean): void => {
+      const set = FIGURES[this.figures];
+      for (const [list, chunk] of [[solids, true], [chunks, false]] as const) for (const { kind, color, place, hint, flash } of list) {
+        if (shaded) {
+          const look = set[color];
+          gl.uniform3fv(program.at('uFig'), look.color);
+          gl.uniform3fv(program.at('uFigGrain'), look.grain);
+          gl.uniform3fv(program.at('uFigGlow'), look.glow);
+          gl.uniform2f(program.at('uFigKind'), look.kind, look.gloss);
+          gl.uniform3fv(program.at('uMetal'), set.metal);
+          gl.uniform3fv(program.at('uHint'), hint ?? [0, 0, 0]);
+          gl.uniform1f(program.at('uFlash'), flash ?? 0);
+        }
+        gl.uniformMatrix4fv(program.at('uModel'), false, pose(place));
+        this.#paint(chunk ? this.#solids.get(kind)! : this.#chunk);
+      }
+      if (shaded) gl.uniform1f(program.at('uFlash'), 0);
+    };
+
+    // Sombras: las del escenario se guardan y solo se repiten las de lo que se mueve.
+    gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    gl.useProgram(this.#shadowing.id);
+    gl.viewport(0, 0, SHADOW, SHADOW);
+    gl.uniform1f(this.#shadowing.at('uWind'), 0);
+    if (!this.#shadowFresh) {
+      const down: Vec = [-light.from[0], -light.from[1], -light.from[2]];
+      this.#sunView = multiply(ortho(15, 14, 1, 70), view(add([0, 0, -2.6], light.from, 34), down, [0, 0, -1]));
+      gl.uniformMatrix4fv(this.#shadowing.at('uView'), false, this.#sunView);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowBase.fbo);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      drawAll(this.#shadowing, false, true);
+      this.#paint(this.#board);
+      this.#shadowFresh = true;
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#shadowBase.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#shadowLive.fbo);
+    gl.blitFramebuffer(0, 0, SHADOW, SHADOW, 0, 0, SHADOW, SHADOW, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowLive.fbo);
+    gl.uniformMatrix4fv(this.#shadowing.at('uView'), false, this.#sunView);
+    drawAll(this.#shadowing, true, false);
+    drawSolids(this.#shadowing, false);
+
+    // Escena
+    const { width, height } = this.#scene!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#samples!.fbo);
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(...light.fog, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(this.#world.id);
+    this.#illuminate(this.#world);
+    const tiles = TILES[this.tiles];
+    gl.uniform1i(this.#world.at('uTile'), tiles.pattern);
+    gl.uniform3fv(this.#world.at('uTileA'), tiles.a);
+    gl.uniform3fv(this.#world.at('uTileB'), tiles.b);
+    gl.uniform3fv(this.#world.at('uTileC'), tiles.c);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.#marksTexture);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, this.marks);
+    gl.uniform1i(this.#world.at('uMarks'), 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.#glyphs);
+    gl.uniform1i(this.#world.at('uGlyphs'), 2);
+    gl.uniform3f(this.#world.at('uHint'), 0, 0, 0);
+    gl.uniform1f(this.#world.at('uFlash'), 0);
+    drawAll(this.#world, true, true);
+    gl.uniformMatrix4fv(this.#world.at('uModel'), false, pose({}));
+    this.#paint(this.#board);
+    drawSolids(this.#world, true);
+
+    if (this.#sea && this.#arena.liquid) {
+      const { kind, shallow, deep, foam } = this.#arena.liquid;
+      gl.useProgram(this.#liquid.id);
+      this.#illuminate(this.#liquid);
+      gl.uniformMatrix4fv(this.#liquid.at('uModel'), false, pose({}));
+      gl.uniform1i(this.#liquid.at('uLiquid'), kind);
+      gl.uniform3fv(this.#liquid.at('uShallow'), shallow);
+      gl.uniform3fv(this.#liquid.at('uDeep'), deep);
+      gl.uniform3fv(this.#liquid.at('uFoam'), foam);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this.#paint(this.#sea);
+    }
+    this.#drawSpecks(still ? 0 : step);
+
+    // Resplandor y ajuste final
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#samples!.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#scene!.fbo);
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindVertexArray(this.#empty);
+    gl.useProgram(this.#blur.id);
+    const [a, b] = this.#glow!;
+    gl.viewport(0, 0, a.width, a.height);
+    for (const [from, to, x, y, cut] of [
+      [this.#scene!, a, 1, 0, this.#hdr ? 1.45 : 0.85], [a, b, 0, 1, 0], [b, a, 2.4, 0, 0], [a, b, 0, 2.4, 0],
+    ] as const) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.fbo);
+      this.#bind(this.#blur, 'uImage', 0, from.texture);
+      gl.uniform2f(this.#blur.at('uStep'), x / a.width, y / a.height);
+      gl.uniform1f(this.#blur.at('uCut'), cut);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    gl.useProgram(this.#final.id);
+    this.#bind(this.#final, 'uImage', 0, this.#scene!.texture);
+    this.#bind(this.#final, 'uBloom', 1, b.texture);
+    this.#bind(this.#final, 'uBefore', 2, this.#before?.texture ?? this.#glyphs);
+    gl.uniform1f(this.#final.at('uExposure'), light.exposure);
+    gl.uniform1f(this.#final.at('uWipe'), this.#wipe);
+    gl.uniform1f(this.#final.at('uAspect'), width / height);
+    gl.uniform1f(this.#final.at('uTime'), this.#time);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  #bind(program: Program, name: string, slot: number, texture: WebGLTexture): void {
+    const gl = this.#gl;
+    gl.activeTexture(gl.TEXTURE0 + slot);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.uniform1i(program.at(name), slot);
+  }
+
+  #paint(mesh: Mesh): void {
+    const gl = this.#gl;
+    gl.bindVertexArray(mesh.vao);
+    if (mesh.indexed) gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    else gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+  }
+
+  #illuminate(program: Program): void {
+    const gl = this.#gl;
+    const light = this.hour === 'propia' ? this.#arena.light : HOURS[this.hour].light;
+    gl.uniformMatrix4fv(program.at('uView'), false, this.#matrix);
+    gl.uniformMatrix4fv(program.at('uSunView'), false, this.#sunView);
+    gl.uniform3fv(program.at('uSunDir'), light.from);
+    gl.uniform3fv(program.at('uSun'), light.sun);
+    gl.uniform3fv(program.at('uSky'), light.sky);
+    gl.uniform3fv(program.at('uGround'), light.ground);
+    gl.uniform3fv(program.at('uFogColor'), light.fog);
+    gl.uniform3fv(program.at('uEye'), this.#eye);
+    gl.uniform2fv(program.at('uFog'), this.#arena.fog ?? [12, 20]);
+    gl.uniform1f(program.at('uTime'), this.#time);
+    gl.uniform1f(program.at('uWind'), this.#time);
+    gl.uniform1f(program.at('uCaustic'), this.#arena.caustic ?? 0);
+    this.#bind(program, 'uShadow', 0, this.#shadowLive.texture);
+    // Primero las antorchas del estrado, que son las que iluminan el tablero.
+    const lamps = [...this.#built!.flames].sort((p, q) => Math.hypot(p.at[0], p.at[2]) - Math.hypot(q.at[0], q.at[2])).slice(0, 8);
+    gl.uniform1i(program.at('uLamps'), lamps.length);
+    if (lamps.length === 0) return;
+    gl.uniform3fv(program.at('uLampAt'), lamps.flatMap(({ at }) => [at[0], at[1] + 0.35, at[2]]));
+    gl.uniform3fv(program.at('uLampColor'), lamps.flatMap(({ color, size }, i) => {
+      const flicker = size > 0 ? 0.85 + 0.12 * Math.sin(this.#time * 9 + i * 2.3) + 0.08 * Math.sin(this.#time * 23 + i) : 1;
+      return color.map((c) => c * flicker * (size > 0 ? 2.6 : 1.9));
+    }));
+  }
+
+  // Partículas
+
+  spawn(speck: Partial<Speck> & Pick<Speck, 'x' | 'y' | 'z' | 'life' | 'size' | 'color'>): void {
+    if (this.specks.length < 2600) this.specks.push({ vx: 0, vy: 0, vz: 0, age: 0, solid: 0, gravity: 0, drag: 0, grow: 0, ...speck });
+  }
+
+  #drawSpecks(step: number): void {
+    const gl = this.#gl;
+    if (step > 0) for (const { at, color, size, smoke } of this.#built!.flames) {
+      if (size === 0) continue;
+      if (Math.random() < step * 34) this.spawn({
+        x: at[0] + (Math.random() - 0.5) * size * 0.32, y: at[1], z: at[2] + (Math.random() - 0.5) * size * 0.32,
+        vy: size * (1.1 + Math.random()), life: 0.45 + Math.random() * 0.4, size: size * 0.62, color: [color[0] * 1.1, color[1] * 0.95, color[2] * 0.8], grow: -0.7,
+      });
+      if (Math.random() < step * 5) this.spawn({
+        x: at[0], y: at[1] + size * 0.3, z: at[2], vx: Math.random() - 0.5, vy: size * 1.6 + Math.random(), vz: Math.random() - 0.5,
+        life: 0.9, size: 0.06, color: [color[0] * 2, color[1] * 2, color[2] * 2], drag: 0.8,
+      });
+      if (smoke && Math.random() < step * 5) this.spawn({
+        x: at[0], y: at[1] + 0.6, z: at[2], vx: 0.5, vy: 1.3, life: 2.6, size: 1.3, color: [0.09, 0.05, 0.06], solid: 0.4, grow: 1.1,
+      });
+    }
+    const data: number[] = [];
+    const push = (s: Speck, alpha: number, size: number): void => {
+      data.push(s.x, s.y, s.z, size, s.color[0] * alpha, s.color[1] * alpha, s.color[2] * alpha, s.solid * alpha);
+    };
+    this.#arena.motes.reduce((start, { count, blink }) => {
+      for (const s of this.#motes.slice(start, start + count)) {
+        s.age += step;
+        s.x += (s.vx + Math.sin(s.age * 0.7 + s.z) * s.grow * 0.25) * step;
+        s.z += (s.vz + Math.cos(s.age * 0.6 + s.x) * s.grow * 0.2) * step;
+        s.y += s.vy * step;
+        if (s.y > 6) s.y = -0.6;
+        if (s.y < -0.7) s.y = 6;
+        if (Math.abs(s.x) > 13) s.x *= -0.98;
+        if (s.z > 9) s.z = -13.5;
+        if (s.z < -14) s.z = 8.5;
+        push(s, (blink ? Math.max(0, Math.sin(s.age * 1.7 + s.x)) : 0.85) * smooth(-0.7, 0, s.y) * smooth(6, 5, s.y), s.size);
+      }
+      return start + count;
+    }, 0);
+    for (let i = this.specks.length - 1; i >= 0; i--) {
+      const s = this.specks[i]!;
+      s.age += step;
+      if (s.age >= s.life) {
+        this.specks[i] = this.specks.at(-1)!;
+        this.specks.pop();
+        continue;
+      }
+      if (s.age < 0) {
+        if (s.solid > 0) push(s, 1, s.size);
+        continue;
+      }
+      const slow = Math.exp(-s.drag * step);
+      s.vy = (s.vy - s.gravity * step) * slow;
+      s.vx *= slow;
+      s.vz *= slow;
+      s.x += s.vx * step;
+      s.y += s.vy * step;
+      s.z += s.vz * step;
+      const t = s.age / s.life;
+      push(s, Math.min(1, t * 9 + (s.solid > 0.8 ? 1 : 0)) * (1 - t * t), s.size * Math.max(0.05, 1 + s.grow * t));
+    }
+    if (data.length === 0) return;
+    gl.useProgram(this.#particles.id);
+    gl.uniformMatrix4fv(this.#particles.at('uView'), false, this.#matrix);
+    gl.uniform1f(this.#particles.at('uPixels'), clamp(this.#scene!.height / (2 * FOV), 1, 1e5));
+    gl.bindVertexArray(this.#cloud.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#cloud.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.drawArrays(gl.POINTS, 0, data.length / 8);
+    gl.depthMask(true);
+  }
+}

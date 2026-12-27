@@ -88,7 +88,7 @@ Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con
 
 - `src/ui/layout.ts`: cálculos sin pantalla, como casillas, animaciones y capturas. Son los que llevan pruebas.
 - `src/ui/pieces.ts`: los nombres de las figuras y cómo se pintan.
-- `tools/render-figures.ts`: esculpe las figuras en 3D y genera sus imágenes en `src/ui/figures/` con `npm run figures`. Si se cambia el encuadre, hay que cambiarlo también en `styles.css`.
+- `tools/sculptures.ts`: la forma de las figuras. `tools/render-figures.ts` las esculpe en 3D y genera sus imágenes en `src/ui/figures/` con `npm run figures`. Si se cambia el encuadre, hay que cambiarlo también en `styles.css`.
 - `src/ui/main.ts`: la página. Por ahora se mueven los dos bandos y la partida no se guarda. Faltan el rival, las pistas y abandonar.
 
 Comprobado en Chrome de escritorio, con el dedo simulado y tamaños de 320 a 1920 píxeles de ancho. Falta probarlo en un móvil real y en Safari.
@@ -100,6 +100,15 @@ Nada de diseño plano: un patio con azulejos, de día o de noche según el tema 
 - **Figuras:** porcelana y cobalto con detalles de latón, vistas desde arriba en diagonal. Son más altas que su casilla y las de delante tapan un poco a las de detrás. No reciben toques: los recibe la casilla.
 - **Tablero:** losetas de barro y arena con cenefa de azulejo. Turquesa para la pieza elegida y la última jugada, estrellas de ocho puntas para los destinos, esquinas para las capturas y rojo para el jaque.
 - **Movimiento:** las figuras se levantan y saltan. Si el dispositivo pide menos movimiento, no se anima nada.
+
+### Escenarios 3D [sin confirmar]
+
+Propuesta para sustituir el patio plano por maquetas 3D al estilo de los tableros de TFT. Está en `propuestas/` y se abre con `npm run propuestas`. No forma parte de la aplicación hasta que Fran elija.
+
+- **Ocho escenarios de apertura:** Española, Italiana, Siciliana, Francesa, Caro-Kann, Gambito de dama, Escandinava e India de rey. El escenario cambia al reconocer la apertura.
+- **Seis libres:** selva, islas del cielo, fondo del mar, desierto, gruta de cristal y castillo encantado.
+- **Para combinar:** losetas, figuras, luz y animaciones al mover, capturar y dar mate.
+- **Sin bibliotecas:** el motor 3D es propio, sobre WebGL 2. Las figuras son las mismas esculturas de `tools/sculptures.ts`.
 
 ## 4. Decisiones técnicas
 

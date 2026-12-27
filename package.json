@@ -13,7 +13,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "figures": "node tools/render-figures.ts"
+    "figures": "node tools/render-figures.ts",
+    "propuestas": "node propuestas/bake.ts && vite propuestas",
+    "build:propuestas": "node propuestas/bake.ts && vite build propuestas"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
