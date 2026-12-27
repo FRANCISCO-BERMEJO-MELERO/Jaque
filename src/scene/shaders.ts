@@ -1,8 +1,11 @@
 const NOISE = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow;
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.7);}
+// Las cuatro esquinas de «hash» a la vez: es lo que más se repite por píxel.
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  vec4 x=fract(vec2(i.x,i.x+1.)*.1031+.17).xyxy,y=fract(vec2(i.y,i.y+1.)*.1030+.17).xxyy;
+  vec4 d=x*(y+33.33)+y*(x+33.33);x+=d;y+=d;vec4 h=fract((x+y)*x*7.13+y*3.7);
+  vec2 m=mix(h.xz,h.yw,f.x);return mix(m.x,m.y,f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
 float star(vec2 p,float r){p=abs(p);return min(max(p.x,p.y),(p.x+p.y)*.7071)-r;}
 `;
@@ -17,10 +20,11 @@ float sunlight(vec3 p,vec3 n){
   if(any(lessThan(q,vec3(0.)))||any(greaterThan(q,vec3(1.))))return 1.;
   float l=0.;for(int i=0;i<9;i++)l+=texture(uShadow,vec3(q.xy+(vec2(i%3,i/3)-1.)*.00075,q.z-.0012));
   return l/9.;}
-vec3 lamps(vec3 p,vec3 n,vec3 v,float gloss){vec3 sum=vec3(0.);
-  for(int i=0;i<8;i++){if(i>=uLamps)break;vec3 d=uLampAt[i]-p;float r=dot(d,d);vec3 l=d/sqrt(r);
-    float a=1./(1.+r*.55);a*=smoothstep(60.,8.,r);
-    sum+=uLampColor[i]*a*(max(0.,dot(n,l)*.75+.25)+gloss*3.*pow(max(0.,dot(n,normalize(l+v))),40.));}
+// Devuelve la luz de las antorchas y, aparte, su brillo: así basta con recorrerlas una vez.
+vec3 lamps(vec3 p,vec3 n,vec3 v,float gloss,out vec3 shine){vec3 sum=vec3(0.);shine=vec3(0.);
+  for(int i=0;i<uLamps;i++){vec3 d=uLampAt[i]-p;float r=dot(d,d);if(r>=60.)continue;vec3 l=d/sqrt(r);
+    vec3 c=uLampColor[i]*(smoothstep(60.,8.,r)/(1.+r*.55));
+    sum+=c*max(0.,dot(n,l)*.75+.25);if(gloss>0.)shine+=c*3.*pow(max(0.,dot(n,normalize(l+v))),40.);}
   return sum;}
 vec3 around(vec3 r){
   vec3 c=mix(uGround*.7,uSky*1.5,smoothstep(-.35,.7,r.y));
@@ -30,15 +34,16 @@ vec3 lit(vec3 p,vec3 n,vec3 base,float gloss,float metal){
   vec3 v=normalize(uEye-p);float sun=max(0.,dot(n,uSunDir));
   float shade=sun>0.?sunlight(p,n):0.;
   vec3 hemi=mix(uGround,uSky,n.y*.5+.5);
-  vec3 c=base*(uSun*sun*shade+hemi+lamps(p,n,v,0.))*(1.-metal*.6);
+  vec3 shine,torch=lamps(p,n,v,gloss,shine);
+  vec3 c=base*(uSun*sun*shade+hemi+torch)*(1.-metal*.6);
   if(uCaustic>0.){float k=pow(1.-abs(noise(p.xz*1.7+uTime*.35)-noise(p.xz*1.9-uTime*.3+7.)),9.);c+=base*uSun*k*uCaustic*max(0.,n.y)*(.4+.6*shade);}
-  float f=1.-max(0.,dot(n,v));float fresnel=mix(.04+.7*f*f*f*f*f,1.,metal);
-  vec3 h=normalize(uSunDir+v);
-  vec3 tint=mix(vec3(1.),base*1.5,metal);
-  c+=gloss*tint*(around(reflect(-v,n))*fresnel+uSun*shade*(.25+metal)*pow(max(0.,dot(n,h)),60.)*1.4+lamps(p,n,v,1.)*.12);
+  float f=1.-max(0.,dot(n,v));
+  if(gloss>0.){float fresnel=mix(.04+.7*f*f*f*f*f,1.,metal);
+    vec3 h=normalize(uSunDir+v),tint=mix(vec3(1.),base*1.5,metal);
+    c+=gloss*tint*(around(reflect(-v,n))*fresnel+uSun*shade*(.25+metal)*pow(max(0.,dot(n,h)),60.)*1.4+(torch+shine)*.12);}
   return c+base*uSun*.12*f*f*shade;}
-vec3 fog(vec3 c,vec3 p){float d=length((p.xz-vec2(0.,-1.))*vec2(.86,1.));
-  float a=smoothstep(uFog.x,uFog.y,d+.9*(noise(p.xz*.5+uTime*.05)-.5));return mix(c,uFogColor,a);}
+float fog(vec3 p){float d=length((p.xz-vec2(0.,-1.))*vec2(.86,1.));
+  return smoothstep(uFog.x,uFog.y,d+.9*(noise(p.xz*.5+uTime*.05)-.5));}
 `;
 
 const WORLD_IN = `
@@ -73,7 +78,10 @@ vec3 tile(vec2 w,vec2 id,float odd,out float gloss,out vec3 glow){
 float glyph(vec2 f,float index){if(any(lessThan(f,vec2(0.)))||any(greaterThan(f,vec2(1.))))return 0.;return texture(uGlyphs,vec2((index+f.x)/16.,f.y)).r;}
 void main(){
   if(uInk.a>0.){outColor=uInk;return;}
-  vec3 n=normalize(vNor),c=vCol,p=vPos;float gloss=vMat.x,metal=0.;vec3 glow=vCol*vMat.y;int kind=int(vMat.z+.5);
+  int kind=int(vMat.z+.5);vec3 n=normalize(vNor),c=vCol,p=vPos;
+  // Lo que la niebla tapa del todo no se ilumina.
+  float mist=kind==20||kind==30?0.:fog(p);if(mist>=1.){outColor=vec4(uFogColor,1.);return;}
+  float gloss=vMat.x,metal=0.;vec3 glow=vCol*vMat.y;
   if(kind==30){
     metal=vCol.r;vec3 q=vLocal*5.;float cloud=noise(q.xy+q.z*.7)+.5*noise(q.zy*2.2+q.x);float g=0.;
     if(uFigKind.x>2.5)g=smoothstep(.1,.0,abs(sin((q.x*.7+q.y+q.z*.5)*1.2+cloud*6.)));
@@ -119,7 +127,7 @@ void main(){
     else if(kind==10)glow=vCol*(1.5+.25*sin(uTime*2.+p.x*9.+p.z*5.));
   }
   vec3 o=lit(p,n,c,gloss,metal)+glow+vec3(uFlash);
-  outColor=vec4(kind==20||kind==30?o:fog(o,p),1.);}`;
+  outColor=vec4(mix(o,uFogColor,mist),1.);}`;
 
 export const SHADOW_VERTEX = `${NOISE}${WORLD_IN}
 void main(){vec4 w=uModel*vec4(aPos,1.);w.xyz=swing(w.xyz);gl_Position=uView*w;}`;
@@ -131,7 +139,8 @@ export const LIQUID_FRAGMENT = `${NOISE}${LIGHT}
 in vec3 vPos,vLocal,vNor,vCol; in vec4 vMat; out vec4 outColor;
 uniform vec3 uShallow,uDeep,uFoam; uniform int uLiquid;
 void main(){
-  vec3 p=vPos;float d=vCol.r;vec2 w=p.xz;vec3 c;float a=1.;
+  vec3 p=vPos;float mist=fog(p);if(mist>=1.){outColor=vec4(uFogColor,1.);return;}
+  float d=vCol.r;vec2 w=p.xz;vec3 c;float a=1.;
   if(uLiquid==1){ // lava
     vec2 q=w*.75+vec2(uTime*.05,uTime*.08);float n=fbm(q+fbm(q*1.6-uTime*.05)*1.5);
     float crust=smoothstep(.36,.62,n+.12*smoothstep(.5,.0,d));
@@ -144,14 +153,14 @@ void main(){
     #define H(q) (fbm((q)*1.5+vec2(uTime*.16,uTime*.1))+.6*noise((q)*3.7-uTime*.35))
     float h=H(w);vec3 n=normalize(vec3(h-H(w+e.xy),.22,h-H(w+e.yx)));vec3 v=normalize(uEye-p);
     c=mix(uShallow,uDeep,smoothstep(.0,1.7,d+.3*(h-.7)));
-    c*=uSun*.55*(.4+.6*sunlight(p,vec3(0.,1.,0.)))+uSky*1.15+lamps(p,n,v,1.)*.5;
+    vec3 shine,torch=lamps(p,n,v,1.,shine);c*=uSun*.55*(.4+.6*sunlight(p,vec3(0.,1.,0.)))+uSky*1.15+(torch+shine)*.5;
     float f=pow(1.-max(0.,dot(n,v)),3.);c+=around(reflect(-v,n))*(.12+.75*f);
     if(uLiquid==3){float b=fbm(vec2(w.x*.45+uTime*.05,w.y*.12)+h*.12);c+=mix(vec3(.03,1.,.42),vec3(.35,.12,.9),smoothstep(-2.,-11.,w.y+3.*b))*smoothstep(.42,.75,b)*.75;}
     float line=smoothstep(.16,.08,d+.09*sin(uTime*1.1+h*8.))+.55*smoothstep(.05,.0,abs(d-.33-.08*sin(uTime*.7+w.x))-.02*h);
     c=mix(c,uFoam*(uSun*.6+uSky),clamp(line,0.,.85)*smoothstep(.35,.7,h));
     a=clamp(.55+d*1.2,0.,.97);
   }
-  outColor=vec4(fog(c,p),a);}`;
+  outColor=vec4(mix(c,uFogColor,mist),a);}`;
 
 export const PARTICLE_VERTEX = `#version 300 es
 layout(location=0) in vec4 aPos; layout(location=1) in vec4 aCol; uniform mat4 uView; uniform float uPixels; out vec4 vCol;
