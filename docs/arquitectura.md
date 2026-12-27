@@ -1,0 +1,141 @@
+# Cómo está hecho
+
+TypeScript sin bibliotecas de interfaz ni de 3D. La única dependencia de ejecución es Stockfish. El porqué de cada decisión está en [PROYECTO.md](../PROYECTO.md).
+
+## Mapa
+
+| Carpeta | Qué contiene | De qué depende |
+| --- | --- | --- |
+| `src/rules/` | Reglas del ajedrez, FEN, SAN y PGN | De nada |
+| `src/engine/` | Stockfish, el rival y las pistas | De nada |
+| `src/games/` | Qué se guarda de una partida y dónde | `rules`, y el tipo `Level` de `engine` |
+| `src/scene/` | El tablero 3D | `rules` |
+| `src/ui/` | Menú, partida, repetición y personalización | De todas las anteriores |
+| `tools/` | Lo que se genera antes de compilar | `scene` |
+
+La interfaz no repite reglas: se las pide a `rules`. El escenario no sabe de partidas, turnos ni guardado: la interfaz le dice qué enseñar. Lo específico de Stockfish no sale de `engine`, porque se va a sustituir.
+
+## Qué pasa al jugar
+
+1. `Stage` detecta el toque, comprueba con `legalMoves` que la jugada es legal y avisa a la interfaz. Al coronar entrega las cuatro jugadas posibles y la interfaz pregunta cuál.
+2. `play`, en `main.ts`, la aplica en `Game`, actualiza el marcador y la guarda. No espera a la animación: si se cierra la página en ese momento, la jugada ya se ha enviado a guardar.
+3. `stage.play` la anima, con los planos de cine si toca.
+4. Si la partida ha terminado, se muestra el final. Si no, se cambia de escenario cuando se reconoce una apertura y la cámara se sienta detrás de quien juega.
+5. Contra la máquina, `think` pide la respuesta. Espera al menos 0,7 segundos y a que acabe la cámara, y vuelve al paso 2.
+
+**Cancelar.** `turn`, en `main.ts`, es un contador que cambia al jugar, deshacer o salir. Todo lo que espera guarda el valor que tenía al empezar y, si ha cambiado, no sigue. `Stage` hace lo mismo con `#run`. Cualquier función nueva con `await` necesita esa comprobación.
+
+## Reglas: `src/rules/index.ts`
+
+| Función | Para qué sirve |
+| --- | --- |
+| `new Game(fen?)` | Partida nueva, desde la posición inicial o desde cualquier otra |
+| `game.play(move)`, `game.undo()` | Jugar y deshacer; una jugada ilegal lanza un error |
+| `game.status` | En juego, jaque mate o tablas, con el motivo |
+| `game.notation('es')` | Las jugadas en notación española (`Cf3`) |
+| `Game.replay(sans, fen?)` | Reconstruye una partida a partir de sus jugadas en notación inglesa |
+| `legalMoves(position, from?)` | Jugadas legales, para marcarlas en el tablero |
+| `parseFen`, `formatFen` | Leer y escribir posiciones |
+| `parseSan`, `toSan`, `parseUci`, `toUci` | Notación habitual y la que entiende Stockfish |
+| `parsePgn`, `formatPgn` | Leer y escribir una partida en PGN |
+| `positionKey(position)` | Clave que no depende del orden de jugadas, para reconocer aperturas |
+
+- Las posiciones son inmutables. Las casillas van de 0 (a1) a 63 (h8).
+- Se guarda en notación inglesa, que es la del PGN, y se muestra en española. `parseSan` solo lee la inglesa.
+- La triple repetición y las 50 jugadas terminan la partida sin que nadie las reclame. `Game.replay` y `parsePgn` sí permiten continuar, porque hay partidas reales que lo hacen.
+
+## Motor: `src/engine/`
+
+`new Stockfish(createWorker).analyse(petición, señal?)` devuelve las mejores jugadas con su valoración, desde el punto de vista de quien mueve. Atiende las peticiones de una en una y se cancela con un `AbortSignal`. Si el worker falla, se descarta, y la petición siguiente crea otro.
+
+`rivalMove(motor, nivel, posición, señal?)` devuelve la respuesta del rival y `hint(motor, posición, señal?)`, la mejor jugada tras 0,6 segundos.
+
+Cada nivel, en `LEVELS`, tiene tres ajustes:
+
+| Ajuste | Qué cambia |
+| --- | --- |
+| `depth` | Cuántas medias jugadas mira Stockfish |
+| `temperature` | Cuánto se reparte la elección entre jugadas peores; con 0 juega siempre la mejor |
+| `maxLoss` | Lo máximo que puede perder en una jugada, en centésimas de peón |
+
+En las ocho primeras medias jugadas también el nivel máximo varía un poco, para no repetir siempre la misma partida.
+
+## Escenario: `src/scene/`
+
+- **`stage.ts`**, el tablero jugable:
+
+  | Método | Para qué sirve |
+  | --- | --- |
+  | `set` | Coloca una posición de golpe |
+  | `play` | Anima una jugada |
+  | `go` | Pasa a otra posición sin efectos: deshacer y repetir |
+  | `sit` | Sienta la cámara detrás de un color |
+  | `arrive`, `wander` | Entrada de la partida y vueltas del menú |
+  | `view` | Cambia entre perspectiva y desde arriba |
+  | `hint` | Señala la pista |
+  | `finish` | Anima el mate |
+
+- **`renderer.ts`** y **`shaders.ts`**, el dibujado en WebGL 2.
+- **`arenas.ts`**, los escenarios y los juegos de losetas, figuras y luces. **`props.ts`** tiene los objetos de decorado y **`builder.ts`**, las formas con las que se hacen.
+- **`effects.ts`**, los nombres de los efectos y de los modos de cámara.
+- **`origins.ts`**, de dónde sale cada figura entre dos posiciones. Compara posiciones y no jugadas, así que sirve también para deshacer.
+
+**Coordenadas.** Cada casilla mide 1. El centro del tablero es el origen, `y` va hacia arriba y las blancas se sientan en la `z` positiva: a1 está en `x = -3,5`, `z = 3,5`.
+
+**Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y solo se repiten las de lo que se mueve. Después la escena, el líquido y las partículas. Al final, el resplandor y el ajuste de color.
+
+**Dos relojes.** `#clock` mueve las figuras y lo frena la cámara lenta. `#real` mueve la cámara y no se frena. Tocar durante un plano acelera los dos.
+
+**Rendimiento.** Si los fotogramas tardan más de 30 ms de forma continuada, `quality` baja la resolución por pasos, hasta algo menos de la mitad. No vuelve a subir hasta recargar.
+
+## Partidas: `src/games/`
+
+`record.ts` define `SavedGame` y calcula el resultado y cuántas jugadas retira «Deshacer». `store.ts` guarda en IndexedDB: base `jaque`, versión 1, almacén `games`, con `id` como clave.
+
+Solo se guardan la posición inicial y las jugadas; el resto se reconstruye con `Game.replay`. Si se añade un campo a `SavedGame`, las partidas antiguas no lo tendrán: tiene que ser opcional o hay que subir la versión de la base y convertirlas.
+
+La personalización, los nombres y el último nivel van aparte, en `localStorage`, con la clave `jaque-ajustes`. Un valor que ya no exista se ignora y queda el de fábrica.
+
+## Interfaz: `src/ui/`
+
+- **`main.ts`**: las pantallas y el flujo de la partida. `data-screen` y `data-mode`, en `<body>`, deciden qué se ve; el resto lo hace `styles.css`. Los botones llevan `data-go` con el nombre de su acción.
+- **`settings.ts`**: las opciones y sus paneles.
+- **`openings.ts`**: reconoce la apertura de cada escenario.
+- **`material.ts`** y **`pieces.ts`**: capturas, ventaja y nombres de las figuras.
+
+Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
+
+## Archivos generados
+
+| Archivo | Quién lo genera | ¿En el repositorio? |
+| --- | --- | --- |
+| `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
+| `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
+| `src/ui/figures/*.png` | `npm run figures` | Sí |
+| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 | Sí |
+| `sw.js` | `vite.config.ts`, al compilar | No |
+
+La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que ejecutar `npm run figures` para que coincidan las pequeñas.
+
+**Sin conexión.** El service worker guarda todos los archivos en la primera visita. Solo se registra en la versión compilada. La página se pide a la red para recibir las novedades; lo demás sale de lo guardado.
+
+## Pruebas
+
+`npm test` las ejecuta con Node, sin compilar. No dependen del azar ni de Stockfish: usan un `random` fijo y un worker simulado.
+
+| Archivo | Qué comprueba |
+| --- | --- |
+| `perft.test.ts` | El número de jugadas legales, contra recuentos publicados |
+| `rules.test.ts`, `pgn.test.ts` | Finales, enroque, notación, FEN y PGN |
+| `rival.test.ts` | Elección de jugada, cancelación y fallo de arranque |
+| `games.test.ts` | Guardar, reabrir y deshacer |
+| `layout.test.ts` | Qué figura va a cada casilla y qué se ha capturado |
+
+El 3D, la cámara y la interfaz no tienen pruebas en el repositorio: se comprueban en el navegador, a tamaño de móvil y de ordenador.
+
+## Sin comprobar y límites conocidos
+
+- No se ha probado en un móvil real ni en Safari.
+- No se han jugado partidas enteras contra cada nivel en la interfaz.
+- En el ordenador de desarrollo se midieron unos 36 fotogramas por segundo a 1088 × 810, con la galería anterior a la aplicación.
+- En perspectiva, las figuras altas tapan un poco a las de detrás.

@@ -52,72 +52,16 @@ Juego en línea, clasificaciones y logros.
 
 ## 3. Lo que ya está hecho
 
-El código de `src/` y `test/` está probado. Stockfish es la única dependencia de ejecución. `npm run dev` arranca la aplicación.
+El bloque 1 está construido y se puede jugar con `npm run dev`. Falta probarlo en un móvil real y en Safari para darlo por terminado.
 
-### Reglas: `src/rules/index.ts`
+- [docs/uso.md](docs/uso.md): qué hace la aplicación y cómo se maneja.
+- [docs/arquitectura.md](docs/arquitectura.md): los módulos, sus funciones y lo que hay que saber antes de tocarlos.
+- [docs/escenarios.md](docs/escenarios.md): cómo se añaden escenarios, losetas, figuras, luces y efectos.
 
-| Función | Para qué sirve |
-| --- | --- |
-| `new Game(fen?)` | Partida nueva, desde la posición inicial o desde cualquier otra |
-| `game.play(move)`, `game.undo()` | Jugar y deshacer; una jugada ilegal lanza un error |
-| `game.status` | En juego, jaque mate o tablas, con el motivo |
-| `game.notation('es')` | Las jugadas en notación española (`Cf3`) |
-| `Game.replay(sans, fen?)` | Reconstruye una partida a partir de sus jugadas en notación inglesa |
-| `legalMoves(position, from?)` | Jugadas legales, para marcarlas en el tablero |
-| `parseFen`, `formatFen` | Leer y escribir posiciones |
-| `parseSan`, `toSan`, `parseUci`, `toUci` | Notación habitual y la que entiende Stockfish |
-| `parsePgn`, `formatPgn` | Leer y escribir una partida en PGN |
-| `positionKey(position)` | Clave que no depende del orden de jugadas, para reconocer aperturas |
+Comprobado:
 
-Detalles que conviene saber:
-
-- Las posiciones son inmutables. Las casillas van de 0 (a1) a 63 (h8).
-- Se guarda en notación inglesa, que es la del PGN, y se muestra en española. `parseSan` solo lee la inglesa.
-- La triple repetición y las 50 jugadas terminan la partida sin que nadie las reclame. `Game.replay` y `parsePgn` sí permiten continuar, porque hay partidas reales que lo hacen.
-
-Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
-
-### Motor: `src/engine/stockfish.ts`
-
-`new Stockfish(createWorker).analyse(petición, señal?)` devuelve las mejores jugadas con su valoración, desde el punto de vista de quien mueve. Atiende las peticiones de una en una y se cancela con un `AbortSignal`. Los cinco niveles, la pista y la cancelación funcionan en Chromium de escritorio, con `new Worker('stockfish/stockfish-19-lite-single.js')`. Falta probarlo en Safari y en un móvil.
-
-### Rival: `src/engine/rival.ts`
-
-`rivalMove(motor, nivel, posición, señal?)` devuelve la respuesta del rival y `hint(motor, posición, señal?)`, la mejor jugada. `LEVELS` contiene los nombres y los ajustes de cada nivel.
-
-### Escenario: `src/scene/`
-
-Motor 3D propio sobre WebGL 2, sin bibliotecas. No sabe nada de partidas: `src/ui/` le dice qué enseñar.
-
-- `stage.ts`: el tablero jugable. `set` coloca una posición, `play` anima una jugada, `go` pasa a otra posición sin efectos (deshacer y repetir), `sit` sienta la cámara detrás de un color y `finish` anima el mate. Se maneja con ratón, dedo o teclado (flechas, Intro y Escape).
-- `renderer.ts` y `shaders.ts`: el dibujado, con sombras, agua, partículas y resplandor. Si el dispositivo no llega, baja la resolución.
-- `arenas.ts`: los 14 escenarios y los juegos de losetas, figuras y luces. `props.ts` tiene los objetos de decorado, y `builder.ts`, las formas con las que se hacen.
-- `effects.ts`: los nombres de los efectos y de los modos de cámara.
-- `origins.ts`: de dónde sale cada figura entre dos posiciones.
-
-Ocho escenarios van con una apertura y aparecen al jugarla: Española, Italiana, Siciliana, Francesa, Caro-Kann, Gambito de dama, Escandinava e India de rey. Los otros seis son libres.
-
-**Cámara.** En «De cine» se acerca a cámara lenta en capturas, coronaciones, jaques y mates; entre dos jugadores cruza el tablero en cada turno. Tocar durante un plano lo pasa deprisa. También puede limitarse a girar o quedarse quieta. Si el dispositivo pide menos movimiento, no se anima nada.
-
-El decorado alto nunca va pegado al tablero, porque se mira desde los dos lados.
-
-### Partidas: `src/games/`
-
-`record.ts` define qué se guarda y calcula el resultado y cuántas jugadas retira «Deshacer». `store.ts` las guarda en IndexedDB.
-
-### Interfaz: `src/ui/`
-
-- `main.ts`: el menú, la partida, la repetición y la lista de partidas.
-- `settings.ts`: la personalización, que se recuerda en el dispositivo.
-- `openings.ts`: reconoce la apertura de cada escenario, aunque se llegue con otro orden.
-
-### Archivos preparados
-
-- `tools/prepare.ts` se ejecuta antes de `dev` y `build`. Deja en `public/` las figuras en malla y Stockfish con su licencia, fuera del control de versiones.
-- `tools/sculptures.ts` tiene la forma de las figuras. `npm run figures` genera con ella los dibujos de `src/ui/figures/`, para las capturas y la coronación.
-- `vite.config.ts` escribe el service worker con la lista de archivos.
-
-Comprobado en Chrome de escritorio: partidas entre dos y contra los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles. **Falta probarlo en un móvil real y en Safari.**
+- **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
+- **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
 ## 4. Decisiones técnicas
 

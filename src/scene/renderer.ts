@@ -170,7 +170,7 @@ export class Renderer {
     return { vao, count: data.length / STRIDE, indexed: false, free: () => { gl.deleteVertexArray(vao); gl.deleteBuffer(buffer); } };
   }
 
-  /** Lee las mallas que deja preparadas bake.ts. */
+  /** Lee las mallas que deja preparadas tools/prepare.ts. */
   #loadFigures(file: ArrayBuffer): void {
     const gl = this.#gl;
     const data = new DataView(file);

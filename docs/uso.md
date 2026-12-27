@@ -1,0 +1,89 @@
+# Cómo se usa
+
+## Empezar una partida
+
+- **Dos jugadores.** Os turnáis en el mismo dispositivo. Los nombres son opcionales y se recuerdan.
+- **Contra la máquina.** Eliges uno de los cinco niveles y tu color, o que salga al azar.
+- **Continuar.** Aparece en el menú cuando la última partida quedó a medias.
+
+## Mover
+
+| Con | Cómo |
+| --- | --- |
+| Ratón o dedo | Toca la figura y después la casilla, o arrástrala |
+| Teclado | Flechas para moverte por el tablero, Intro o Espacio para elegir y Escape para soltar |
+
+Las flechas funcionan cuando el tablero tiene el foco: se llega con el tabulador o tocándolo. Al coronar, la aplicación pregunta qué figura pones.
+
+El tablero señala la figura elegida, sus destinos, las capturas posibles, la última jugada y el jaque.
+
+Arrastra fuera de tus figuras para girar un poco la vista. **Desde arriba** muestra el tablero en vertical, útil cuando una figura alta tapa a otra; así no hay planos de cine al mover.
+
+## Durante la partida
+
+- **Deshacer** retira la última jugada. Contra la máquina retira también su respuesta.
+- **Pista**, solo contra la máquina: la primera vez señala qué figura mover; la segunda, a dónde.
+- **Tablas**, solo entre dos: las propone quien tiene el turno y la otra persona las acepta o no.
+- **Abandonar** pide confirmación. Entre dos, abandona quien tiene el turno.
+
+La partida termina sola con el mate, el rey ahogado, la triple repetición, 50 jugadas sin capturas ni avances de peón, o cuando no queda material para dar mate.
+
+Al acabar entre dos aparece el marcador de la sesión. La **revancha** cambia los colores. El marcador vuelve a cero al empezar desde «Dos jugadores».
+
+No hay reloj de ajedrez.
+
+## La cámara
+
+| Opción | Qué hace |
+| --- | --- |
+| De cine | Se acerca en capturas, coronaciones, jaques y mates, y entre dos cruza el tablero en cada turno |
+| Solo el giro | Cruza el tablero en cada turno, sin acercarse |
+| Quieta | Siempre desde el mismo lado |
+
+Toca la pantalla durante un plano para pasarlo deprisa. Si el dispositivo pide menos movimiento, no se anima nada.
+
+## Mis partidas
+
+Se guardan en cada jugada. Las que están a medias salen arriba: al abrirlas se sigue jugando. Las terminadas se abren para repetirlas:
+
+- Con los botones, tocando una jugada de la lista, o con las flechas izquierda y derecha, Inicio y Fin.
+- **Reproducir** la pasa entera, con los efectos y los planos.
+- **Jugar desde aquí** empieza otra partida desde esa posición. La original no cambia.
+
+Las partidas están en el navegador de cada dispositivo: no pasan del móvil al ordenador, y se pierden si se borran los datos del sitio. En Safari también pueden borrarse tras siete días de navegación sin abrir la web.
+
+## Personalización
+
+Se abre desde el menú o en plena partida, y se recuerda.
+
+- **Escenarios.** Hay 14. Ocho van con una apertura y aparecen al jugarla; se puede desactivar.
+- **Tablero.** 15 juegos de losetas, 10 de figuras y la luz de día, de atardecer o de noche. Se combinan con cualquier escenario, y «Como el escenario» deja lo que trae cada uno.
+- **Efectos.** La cámara y las animaciones al mover, al capturar y al dar mate.
+
+| Apertura | Jugadas | Escenario |
+| --- | --- | --- |
+| Española | 1. e4 e5 2. Cf3 Cc6 3. Ab5 | Patio andaluz |
+| Italiana | 1. e4 e5 2. Cf3 Cc6 3. Ac4 | Villa en la Toscana |
+| Siciliana | 1. e4 c5 | Forja del Etna |
+| Francesa | 1. e4 e6 | Campos de Provenza |
+| Caro-Kann | 1. e4 c6 | Refugio en los Alpes |
+| Gambito de dama | 1. d4 d5 2. c4 | Jardín de la dama |
+| Escandinava | 1. e4 d5 | Fiordo vikingo |
+| India de rey | 1. d4 Cf6 2. c4 g6 | Palacio de los faroles |
+
+Los libres son Ruinas de la selva, Islas del cielo, Fondo del mar, Oasis del faraón, Gruta de cristal y Castillo encantado.
+
+## En el móvil
+
+![Partida en un tamaño de móvil](capturas/movil.jpg)
+
+Por wifi, sin HTTPS, se puede jugar y guardar, pero no usarla sin conexión: el navegador solo lo permite con una dirección segura.
+
+## Si algo falla
+
+| Qué pasa | Por qué |
+| --- | --- |
+| «Este navegador no tiene WebGL 2» | El navegador es antiguo o tiene apagada la aceleración gráfica |
+| Se ve borroso | El dispositivo no llegaba y la aplicación ha bajado la resolución. Al recargar vuelve a la normal |
+| «No se ha podido guardar la partida» | El navegador no deja guardar datos, algo habitual en ventanas privadas |
+| «El rival no responde» | Stockfish no ha arrancado. La partida está guardada y se puede reintentar |
