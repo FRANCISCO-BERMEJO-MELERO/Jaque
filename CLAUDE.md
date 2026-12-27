@@ -14,7 +14,7 @@ Lee @PROYECTO.md antes de trabajar: reúne las decisiones, el diseño y los bloq
 - Los imports relativos llevan la extensión `.ts`, porque las pruebas se ejecutan con Node sin compilar. Por lo mismo, nada de `enum`, `namespace` ni propiedades declaradas en el constructor.
 - Lo más simple que resuelva el problema, sin abstracciones «por si acaso».
 - `src/rules/` y `src/engine/` no dependen de la interfaz, y la interfaz no repite reglas del ajedrez: se las pide a `src/rules/`.
-- Antes de añadir una dependencia de ejecución, comprueba que hace falta, cuánto pesa y qué licencia tiene.
+- Stockfish es la única dependencia de ejecución, y es provisional. Lo demás, incluidos la interfaz y el tablero, se hace aquí. Lo específico de Stockfish no sale de `src/engine/`, para poder sustituirlo.
 
 ## Pruebas
 

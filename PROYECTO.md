@@ -7,10 +7,11 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 ## 1. Decisiones de Fran
 
 - Todo funciona en local y sin coste: sin servidor, sin cuentas y sin API de pago. Esto descarta usar Claude dentro de la aplicación.
-- Es para uso personal. Si sale bien, enlazará el repositorio en público.
+- Es para uso personal, con el repositorio público y licencia GPLv3.
 - Tiene que estar igual de cuidada en el móvil y en el ordenador.
 - No hacen falta lecciones de cómo se mueven las piezas.
-- Stockfish es el motor, tanto de rival como para juzgar las jugadas. Hacer un motor propio queda para el futuro.
+- Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero.
+- Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
@@ -40,7 +41,7 @@ Cada bloque se termina, se prueba y se usa antes de empezar el siguiente. El rep
 
 ### Más adelante
 
-- Motor propio como rival (sección 9).
+- Motor propio en lugar de Stockfish, también para el repaso (sección 9).
 
 ### Fuera
 
@@ -83,8 +84,8 @@ Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con
 
 ## 4. Decisiones técnicas
 
-- **TypeScript con Vite.** Interfaz con Preact, por ligereza **[sin confirmar]**.
-- **Tablero:** `@lichess-org/chessground`, el de Lichess, que ya resuelve arrastrar, tocar y animar. Su licencia es GPL, igual que la de Stockfish **[sin confirmar]**.
+- **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
+- **Tablero:** propio, sin chessground. Arrastrar, tocar, animar y girar se programan aquí, y hay que probarlos bien en el móvil.
 - **Almacenamiento:** IndexedDB, en el navegador de cada dispositivo.
 - **Sin conexión:** web instalable en el móvil, con manifiesto y service worker.
 
@@ -99,7 +100,7 @@ Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con
 
 ### Licencia
 
-Stockfish es GPLv3. Mientras la aplicación la use solo Fran, no impone condiciones. Si el repositorio o la web se abren a otras personas, lo prudente es publicar todo el proyecto con GPLv3, incluir su texto y dar acceso al código fuente, también al de Stockfish.
+Todo el proyecto se publica con GPLv3, igual que Stockfish. El texto está en [LICENSE](LICENSE). Al desplegar la web habrá que incluirlo y dar acceso al código fuente, también al de Stockfish.
 
 ## 5. Bloque 1 en detalle
 
@@ -210,7 +211,9 @@ Cada partida guardada indicará qué apertura se jugó y en qué jugada se sali�
 
 ## 9. Más adelante: motor propio
 
-Sustituiría a Stockfish como rival; el repaso seguiría con Stockfish. Un prototipo en JavaScript recorrió unos 2 millones de posiciones por segundo en un servidor. En la prueba de la sección 6 detectó 16 de 35 errores graves: lo que hay que mejorar es cómo valora la posición, sobre todo la seguridad del rey.
+Sustituirá a Stockfish en todo: rival, pistas y repaso. Al terminar, Stockfish se retira del proyecto. Para que el cambio sea sencillo, el resto del código no debe depender de detalles de Stockfish: todo lo suyo se queda en `src/engine/`.
+
+El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor propio cumpla el criterio de la sección 6. Un prototipo en JavaScript recorrió unos 2 millones de posiciones por segundo en un servidor. En la prueba de la sección 6 detectó 16 de 35 errores graves: lo que hay que mejorar es cómo valora la posición, sobre todo la seguridad del rey.
 
 ## 10. Preguntas abiertas
 
