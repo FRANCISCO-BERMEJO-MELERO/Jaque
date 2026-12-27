@@ -407,14 +407,13 @@ export class Renderer {
       const at = (name: string): WebGLUniformLocation | null => this.#world.at(name);
       const pixel = (2 * FOV * Math.hypot(...this.#eye)) / Math.max(1, this.canvas.clientHeight);
       gl.uniform1f(at('uGrow'), clamp(pixel * 1.5, 0.008, 0.032));
-      gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT);
       for (const { kind, color, place, hint } of solids) {
         gl.uniform4f(at('uInk'), ...(hint ?? INK[color]), 1);
         gl.uniformMatrix4fv(at('uModel'), false, this.#stand(place));
         this.#paint(this.#solids.get(kind)!);
       }
-      gl.disable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
       gl.uniform1f(at('uGrow'), 0);
       gl.uniform4f(at('uInk'), 0, 0, 0, 0);
     };
@@ -466,11 +465,14 @@ export class Renderer {
     gl.uniform1f(this.#world.at('uTurned'), Math.cos(this.yaw) < 0 ? 1 : 0);
     gl.uniform3f(this.#world.at('uHint'), 0, 0, 0);
     gl.uniform1f(this.#world.at('uFlash'), 0);
-    drawAll(this.#world, true, true);
-    gl.uniformMatrix4fv(this.#world.at('uModel'), false, pose({}));
-    this.#paint(this.#board);
+    // De delante hacia atrás: lo que queda tapado se descarta antes de calcular su luz, que es lo caro.
+    gl.enable(gl.CULL_FACE);
     drawSolids(this.#world, true);
     drawInk();
+    gl.uniformMatrix4fv(this.#world.at('uModel'), false, pose({}));
+    this.#paint(this.#board);
+    drawAll(this.#world, true, true);
+    gl.disable(gl.CULL_FACE);
 
     if (this.#sea && this.#arena.liquid) {
       const { kind, shallow, deep, foam } = this.#arena.liquid;

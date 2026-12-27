@@ -14,6 +14,8 @@ export interface Finish {
   /** Cuánto lo mece el viento, según la altura. */
   readonly sway?: number;
   readonly flat?: boolean;
+  /** Superficie abierta que nunca se ve por detrás, como el terreno. */
+  readonly oneSided?: boolean;
 }
 export type Paint = Vec | ((x: number, y: number, z: number) => Vec);
 export interface Flame { readonly at: Vec; readonly color: Vec; readonly size: number; readonly smoke: boolean }
@@ -76,12 +78,16 @@ export class Builder {
       }
     }
     const flip = volume < 0 ? -1 : 1;
+    // Al dibujar se descartan las caras de atrás. Los cuerpos cerrados giran todos en el mismo sentido vistos desde fuera;
+    // las láminas y los tubos abiertos se ven también por detrás, así que llevan cada cara dos veces.
+    const point = (row: readonly Vec[]): boolean => row.every((p) => Math.hypot(...add(p, row[0]!, -1)) < 1e-6);
+    const sheet = !finish.oneSided && !(ring && point(rows[0]!) && point(rows.at(-1)!));
     const heights = rows.map((row) => row.map((p) => p[1]));
     for (const [j, i, k, n] of faces) {
       const corners = [[j, i], [j, n], [k, n], [k, i]] as const;
       const [a, b, c, d] = corners.map(([y, x]) => points[y]![x]!) as [Vec, Vec, Vec, Vec];
       const flat = unit(cross(add(c, a, -1), add(d, b, -1)));
-      for (const t of [0, 1, 2, 0, 2, 3]) {
+      for (const t of sheet ? [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2] : flip > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
         const [y, x] = corners[t]!;
         const normal = finish.flat ? flat : unit(normals[y]![x]!);
         this.#vertex(points[y]![x]!, [normal[0] * flip, normal[1] * flip, normal[2] * flip], colors[y]![x]!, finish, heights[y]![x]!);

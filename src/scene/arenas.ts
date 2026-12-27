@@ -759,14 +759,14 @@ export function raise(name: ArenaName): BuiltArena {
   })), (x, y, z) => {
     const steep = Math.hypot(arena.height(x + e, z) - arena.height(x - e, z), arena.height(x, z + e) - arena.height(x, z - e)) / (2 * e);
     return arena.ground(x, z, y, clamp(steep * 0.6));
-  }, { kind: KIND.soil, ...arena.groundFinish }, false, true);
+  }, { kind: KIND.soil, ...arena.groundFinish, oneSided: true }, false, true);
   arena.build(kit);
   let liquid: Float32Array | null = null;
   if (arena.liquid) {
     const { y } = arena.liquid;
     const b = new Builder();
     b.grid(Array.from({ length: 131 }, (_, j) => Array.from({ length: 141 }, (_, i): Vec => [lerp(-27, 27, i / 140), y, lerp(-21, 23, j / 130)])),
-      (x, _y, z) => [Math.max(0, y - arena.height(x, z)), 0, 0], {}, false, true);
+      (x, _y, z) => [Math.max(0, y - arena.height(x, z)), 0, 0], { oneSided: true }, false, true);
     liquid = b.mesh();
   }
   return { scenery: kit.b.mesh(), liquid, movers: kit.movers, flames: kit.b.flames };
