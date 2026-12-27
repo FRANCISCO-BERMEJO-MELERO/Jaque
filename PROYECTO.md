@@ -12,6 +12,8 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - No hacen falta lecciones de cómo se mueven las piezas.
 - Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
+- Se puede jugar entre dos en el mismo dispositivo, con cambios de cámara de cine.
+- El tablero son escenarios 3D al estilo de los de TFT. Escenario, losetas, figuras, luz y efectos se eligen en «Personalización».
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
@@ -22,6 +24,7 @@ Cada bloque se termina, se prueba y se usa antes de empezar el siguiente. El rep
 ### Bloque 1: jugar y guardar
 
 - Tablero cómodo con el dedo y con el ratón, con las jugadas legales marcadas.
+- Dos jugadores en el mismo dispositivo.
 - Stockfish como rival, con cinco niveles.
 - Pistas, deshacer y abandonar.
 - Partidas que se guardan solas y se pueden retomar.
@@ -49,7 +52,7 @@ Juego en línea, clasificaciones y logros.
 
 ## 3. Lo que ya está hecho
 
-El código de `src/` y `test/` está probado. No tiene dependencias de ejecución.
+El código de `src/` y `test/` está probado. Stockfish es la única dependencia de ejecución. `npm run dev` arranca la aplicación.
 
 ### Reglas: `src/rules/index.ts`
 
@@ -82,38 +85,44 @@ Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con
 
 `rivalMove(motor, nivel, posición, señal?)` devuelve la respuesta del rival y `hint(motor, posición, señal?)`, la mejor jugada. `LEVELS` contiene los nombres y los ajustes de cada nivel.
 
-### Tablero: `src/ui/board.ts`
+### Escenario: `src/scene/`
 
-`new Board(alJugar)` crea el tablero y `board.show({ position, lastMove, bottom, playable })` lo pinta. Solo avisa de jugadas legales, y al pintar otra posición cancela lo que se estuviera arrastrando. Se maneja con ratón, dedo o teclado (flechas, Intro y Escape).
+Motor 3D propio sobre WebGL 2, sin bibliotecas. No sabe nada de partidas: `src/ui/` le dice qué enseñar.
 
-- `src/ui/layout.ts`: cálculos sin pantalla, como casillas, animaciones y capturas. Son los que llevan pruebas.
-- `src/ui/pieces.ts`: los nombres de las figuras y cómo se pintan.
-- `tools/sculptures.ts`: la forma de las figuras. `tools/render-figures.ts` las esculpe en 3D y genera sus imágenes en `src/ui/figures/` con `npm run figures`. Si se cambia el encuadre, hay que cambiarlo también en `styles.css`.
-- `src/ui/main.ts`: la página. Por ahora se mueven los dos bandos y la partida no se guarda. Faltan el rival, las pistas y abandonar.
+- `stage.ts`: el tablero jugable. `set` coloca una posición, `play` anima una jugada, `go` pasa a otra posición sin efectos (deshacer y repetir), `sit` sienta la cámara detrás de un color y `finish` anima el mate. Se maneja con ratón, dedo o teclado (flechas, Intro y Escape).
+- `renderer.ts` y `shaders.ts`: el dibujado, con sombras, agua, partículas y resplandor. Si el dispositivo no llega, baja la resolución.
+- `arenas.ts`: los 14 escenarios y los juegos de losetas, figuras y luces. `props.ts` tiene los objetos de decorado, y `builder.ts`, las formas con las que se hacen.
+- `effects.ts`: los nombres de los efectos y de los modos de cámara.
+- `origins.ts`: de dónde sale cada figura entre dos posiciones.
 
-Comprobado en Chrome de escritorio, con el dedo simulado y tamaños de 320 a 1920 píxeles de ancho. Falta probarlo en un móvil real y en Safari.
+Ocho escenarios van con una apertura y aparecen al jugarla: Española, Italiana, Siciliana, Francesa, Caro-Kann, Gambito de dama, Escandinava e India de rey. Los otros seis son libres.
 
-### Aspecto
+**Cámara.** En «De cine» se acerca a cámara lenta en capturas, coronaciones, jaques y mates; entre dos jugadores cruza el tablero en cada turno. Tocar durante un plano lo pasa deprisa. También puede limitarse a girar o quedarse quieta. Si el dispositivo pide menos movimiento, no se anima nada.
 
-Nada de diseño plano: un patio con azulejos, de día o de noche según el tema del dispositivo.
+El decorado alto nunca va pegado al tablero, porque se mira desde los dos lados.
 
-- **Figuras:** porcelana y cobalto con detalles de latón, vistas desde arriba en diagonal. Son más altas que su casilla y las de delante tapan un poco a las de detrás. No reciben toques: los recibe la casilla.
-- **Tablero:** losetas de barro y arena con cenefa de azulejo. Turquesa para la pieza elegida y la última jugada, estrellas de ocho puntas para los destinos, esquinas para las capturas y rojo para el jaque.
-- **Movimiento:** las figuras se levantan y saltan. Si el dispositivo pide menos movimiento, no se anima nada.
+### Partidas: `src/games/`
 
-### Escenarios 3D [sin confirmar]
+`record.ts` define qué se guarda y calcula el resultado y cuántas jugadas retira «Deshacer». `store.ts` las guarda en IndexedDB.
 
-Propuesta para sustituir el patio plano por maquetas 3D al estilo de los tableros de TFT. Está en `propuestas/` y se abre con `npm run propuestas`. No forma parte de la aplicación hasta que Fran elija.
+### Interfaz: `src/ui/`
 
-- **Ocho escenarios de apertura:** Española, Italiana, Siciliana, Francesa, Caro-Kann, Gambito de dama, Escandinava e India de rey. El escenario cambia al reconocer la apertura.
-- **Seis libres:** selva, islas del cielo, fondo del mar, desierto, gruta de cristal y castillo encantado.
-- **Para combinar:** losetas, figuras, luz y animaciones al mover, capturar y dar mate.
-- **Sin bibliotecas:** el motor 3D es propio, sobre WebGL 2. Las figuras son las mismas esculturas de `tools/sculptures.ts`.
+- `main.ts`: el menú, la partida, la repetición y la lista de partidas.
+- `settings.ts`: la personalización, que se recuerda en el dispositivo.
+- `openings.ts`: reconoce la apertura de cada escenario, aunque se llegue con otro orden.
+
+### Archivos preparados
+
+- `tools/prepare.ts` se ejecuta antes de `dev` y `build`. Deja en `public/` las figuras en malla y Stockfish con su licencia, fuera del control de versiones.
+- `tools/sculptures.ts` tiene la forma de las figuras. `npm run figures` genera con ella los dibujos de `src/ui/figures/`, para las capturas y la coronación.
+- `vite.config.ts` escribe el service worker con la lista de archivos.
+
+Comprobado en Chrome de escritorio: partidas entre dos y contra los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles. **Falta probarlo en un móvil real y en Safari.**
 
 ## 4. Decisiones técnicas
 
 - **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
-- **Tablero:** propio, sin chessground. Arrastrar, tocar, animar y girar se programan aquí, y hay que probarlos bien en el móvil.
+- **Tablero:** propio y en 3D, sin chessground ni three.js.
 - **Almacenamiento:** IndexedDB, en el navegador de cada dispositivo.
 - **Sin conexión:** web instalable en el móvil, con manifiesto y service worker.
 
@@ -148,7 +157,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 - Del nivel 2 en adelante, el rival no deja pasar un mate en una.
 - Los niveles no muestran puntuación Elo, porque no está medida.
-- El rival puede responder en milisegundos: conviene una pausa breve para que se vea la jugada.
+- El rival espera al menos 0,7 segundos, y a que la cámara termine, para que se vea la jugada.
 
 ### El tablero
 
@@ -156,7 +165,8 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - Al coronar se pregunta la pieza.
 - Se marcan la última jugada, el jaque y las casillas de destino.
 - Se ven las piezas capturadas y la lista de jugadas en notación española.
-- Se puede girar el tablero.
+- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba.
+- Entre dos: nombres, tablas de mutuo acuerdo, marcador de la sesión y revancha con los colores cambiados.
 - La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
 - Si el rival está pensando y se deshace o se sale de la partida, su búsqueda se cancela.
@@ -164,7 +174,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 ### Las partidas
 
 - Se guardan jugada a jugada: cerrar la aplicación a media partida no pierde nada.
-- De cada una se guarda: identificador, fecha, color, nivel, posición inicial, jugadas, tiempo de cada jugada y resultado con su motivo.
+- De cada una se guarda: identificador, fecha, modo, nombres, color, nivel, posición inicial, jugadas, tiempo de cada jugada y resultado con su motivo.
 - La lista muestra fecha, color, nivel, resultado y número de jugadas. Las que están a medias aparecen arriba. Se pueden borrar.
 - El reproductor va adelante, atrás, al principio y al final; con las flechas del teclado en el ordenador, o tocando una jugada.
 - «Jugar desde aquí» abre una partida nueva desde esa posición y no modifica la original.

@@ -1,20 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Game, parseFen, parseSan, parseSquare, squareName } from '../src/rules/index.ts';
-import { capturedBy, flipCell, materialLead, pieceOrigins, squareAt } from '../src/ui/layout.ts';
-
-test('el tablero se lee igual desde los dos lados', () => {
-  assert.equal(squareAt(5, 795, 800, 'w'), parseSquare('a1'));
-  assert.equal(squareAt(5, 795, 800, 'b'), parseSquare('h8'));
-  assert.equal(squareAt(450, 450, 800, 'w'), parseSquare('e4'));
-  assert.equal(squareAt(450, 450, 800, 'b'), parseSquare('d5'));
-  for (const [x, y] of [[-1, 5], [800, 5], [5, -1], [5, 800]] as const) {
-    assert.equal(squareAt(x, y, 800, 'w'), null);
-  }
-  for (const bottom of ['w', 'b'] as const) {
-    for (let square = 0; square < 64; square++) assert.equal(flipCell(flipCell(square, bottom), bottom), square);
-  }
-});
+import { Game, parseFen, parseSan, squareName } from '../src/rules/index.ts';
+import { pieceOrigins } from '../src/scene/origins.ts';
+import { capturedBy, materialLead } from '../src/ui/material.ts';
 
 /** Movimientos que se animarían, como «e1>g1», al jugar y al deshacer. */
 function animated(fen: string, san: string): { play: string[]; undo: string[] } {

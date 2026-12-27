@@ -55,7 +55,7 @@ void main(){vec4 w=uModel*vec4(aPos,1.);w.xyz=swing(w.xyz);vPos=w.xyz;vLocal=aPo
 export const WORLD_FRAGMENT = `${NOISE}${LIGHT}
 in vec3 vPos,vLocal,vNor,vCol; in vec4 vMat; out vec4 outColor;
 uniform vec3 uFig,uFigGrain,uFigGlow,uMetal; uniform vec2 uFigKind; uniform float uFlash;
-uniform int uTile; uniform vec3 uTileA,uTileB,uTileC; uniform sampler2D uMarks,uGlyphs; uniform vec3 uHint;
+uniform int uTile; uniform vec3 uTileA,uTileB,uTileC; uniform sampler2D uMarks,uGlyphs; uniform float uTurned; uniform vec3 uHint;
 // Losetas: dos colores, un tercero para vetas o grietas, y ocho materiales.
 vec3 tile(vec2 w,vec2 id,float odd,out float gloss,out vec3 glow){
   vec2 q=w+id*3.7;float n=fbm(q*2.),v=hash(id);vec3 c=mix(uTileA,uTileB,odd);glow=vec3(0.);gloss=.5;
@@ -87,8 +87,9 @@ void main(){
     c=tile(w,id,odd,gloss,glow);
     float e=min(min(f.x,1.-f.x),min(f.y,1.-f.y));c*=.72+.28*smoothstep(.0,.09,e);
     vec3 ink=odd>.5?uTileA:uTileB;
-    if(id.y>6.5)c=mix(c,ink,.9*glyph((vec2(f.x,1.-f.y)-vec2(.76,.05))/.2,id.x));
-    if(id.x<.5)c=mix(c,ink,.9*glyph((vec2(f.x,1.-f.y)-vec2(.05,.75))/.2,8.+7.-id.y));
+    vec2 g=uTurned>.5?1.-f:f;bool front=uTurned>.5?id.y<.5:id.y>6.5,side=uTurned>.5?id.x>6.5:id.x<.5;
+    if(front)c=mix(c,ink,.9*glyph((vec2(g.x,1.-g.y)-vec2(.76,.05))/.2,id.x));
+    if(side)c=mix(c,ink,.9*glyph((vec2(g.x,1.-g.y)-vec2(.05,.75))/.2,8.+7.-id.y));
     // Señales luminosas, como las casillas de un juego de arena.
     vec4 m=texelFetch(uMarks,ivec2(id),0);float t=m.r*255.;float frame=smoothstep(.1,.075,abs(e-.1))+.35*smoothstep(.34,.0,e);
     float beat=.8+.2*sin(uTime*3.2);vec3 mark=vec3(0.);
@@ -97,7 +98,7 @@ void main(){
     else if(t>2.5)mark=vec3(1.5,.95,.2)*(frame+.35);
     else if(t>1.5){mark=vec3(.12,1.05,1.25)*frame*beat;mark+=vec3(.2,1.2,1.4)*smoothstep(.02,-.02,star(f-.5,.11))*.7;}
     else if(t>.5)mark=vec3(.95,.7,.2)*frame*.55;
-    if(n.y>.5){c*=1.-.45*min(1.,length(mark));glow+=mark*.8;glow+=vec3(1.5,1.1,.45)*m.g*(.4+frame);}
+    if(n.y>.5){c*=1.-.45*min(1.,length(mark));glow+=mark*.8;glow+=vec3(1.5,1.1,.45)*m.g*(.4+frame);glow+=vec3(.9,1.,1.1)*m.b*smoothstep(.05,.03,abs(e-.05));}
   }else{
     float broad=fbm(p.xz*1.1+p.y*.8),fine=noise(vec2(p.x*7.+p.y*9.,p.z*7.-p.y*5.));
     c*=.78+.34*broad+.14*fine;

@@ -10,16 +10,17 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node tools/prepare.ts && vite",
+    "build": "node tools/prepare.ts && vite build",
     "preview": "vite preview",
-    "figures": "node tools/render-figures.ts",
-    "propuestas": "node propuestas/bake.ts && vite propuestas",
-    "build:propuestas": "node propuestas/bake.ts && vite build propuestas"
+    "figures": "node tools/render-figures.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "stockfish": "^19.0.2"
   }
 }

@@ -1,19 +1,23 @@
-import { applyMove, isCapture, isEnPassant, isInCheck, legalMoves } from '../src/rules/index.ts';
-import type { Color, Move, Position, Square } from '../src/rules/index.ts';
-import { pieceOrigins } from '../src/ui/layout.ts';
+import { applyMove, isCapture, isEnPassant, isInCheck, legalMoves } from '../rules/index.ts';
+import type { Color, Move, Position, Square } from '../rules/index.ts';
 import { FIGURES } from './arenas.ts';
+import type { CameraStyle, CaptureStyle, MateStyle, MoveStyle } from './effects.ts';
 import { add, clamp, lerp, smooth } from './math.ts';
 import type { Pose, Vec } from './math.ts';
+import { pieceOrigins } from './origins.ts';
 import { Renderer } from './renderer.ts';
 import type { Solid } from './renderer.ts';
-
-export type MoveStyle = 'caracter' | 'salto' | 'peso' | 'estela';
-export type CaptureStyle = 'anicos' | 'polvo' | 'portal' | 'derribo';
-export type MateStyle = 'onda' | 'rayo' | 'derrumbe';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 interface Unit { kind: string; readonly color: Color; readonly place: Mutable<Pose> & { x: number; y: number; z: number; s: number }; flash: number }
 interface Chunk { readonly color: Color; readonly place: Mutable<Pose> & { x: number; y: number; z: number; s: number }; vx: number; vy: number; vz: number; spin: number; age: number }
+
+/** Desde dónde se mira: giro, inclinación, cercanía y punto de mira. */
+interface Shot { readonly yaw: number; readonly pitch: number; readonly zoom: number; readonly x: number; readonly z: number }
+interface Tween { readonly start: number; readonly ms: number; readonly real: boolean; readonly run: (t: number) => void; readonly done: () => void }
+export interface PlayOptions { readonly playable: boolean; readonly dropped?: boolean; /** Sin planos de cine, aunque estén activados. */ readonly plain?: boolean }
+
+const PITCH = { seat: 0.78, top: 1.42, close: 0.52 } as const;
 
 /** Qué se marca en cada casilla; los números los entiende el shader. */
 const MARK = { last: 1, target: 2, selected: 3, capture: 4, check: 5 } as const;
@@ -31,33 +35,55 @@ export class Stage {
   move: MoveStyle = 'caracter';
   capture: CaptureStyle = 'anicos';
   mate: MateStyle = 'onda';
-  readonly #onMove: (move: Move, dropped: boolean) => void;
-  readonly #onTouch: () => void;
+  camera: CameraStyle = 'cine';
+  /** Mientras es cierto, la cámara da vueltas despacio alrededor del tablero. */
+  orbit = false;
+  /** Hay una partida en marcha; en el menú los toques no hacen nada. */
+  active = false;
+  readonly #onMove: (moves: readonly Move[], dropped: boolean) => void;
+  readonly #onCursor: (square: Square) => void;
   readonly #units = new Map<Square, Unit>();
   readonly #leaving = new Set<Unit>();
   readonly #chunks: Chunk[] = [];
-  readonly #tweens = new Set<{ start: number; readonly ms: number; readonly run: (t: number) => void; readonly done: () => void }>();
+  readonly #tweens = new Set<Tween>();
   #position: Position | null = null;
   #last: Move | null = null;
   #playable = false;
   #selected: Square | null = null;
   #moves: Move[] = [];
   #press: { id: number; x: number; y: number; square: Square | null; again: boolean; dragging: boolean; yaw: number } | null = null;
+  /** El tiempo de las animaciones, que la cámara lenta frena, y el de verdad. */
   #clock = 0;
+  #real = 0;
+  #speed = 1;
+  /** Alguien ha tocado durante un plano de cine: se pasa deprisa. */
+  #rush = false;
+  #filming = false;
+  /** Cambia al colocar otra posición; lo que estuviera a medias se entera y se detiene. */
+  #run = 0;
+  #shot: Shot = { yaw: 0, pitch: PITCH.seat, zoom: 1, x: 0, z: 0 };
+  #flight = 0;
+  #seat: Color = 'w';
+  #top = false;
+  #cursor: Square | null = null;
+  #hint: readonly Square[] = [];
   #wave: { at: Vec; start: number } | null = null;
-  #pitch = 0.78;
-  #yaw = 0;
+  /** Lo que se ha girado la vista a mano. */
+  #turn = 0;
+  #eased = 0;
   #frames = { last: 0, slow: 0 };
 
-  constructor(renderer: Renderer, onMove: (move: Move, dropped: boolean) => void, onTouch: () => void) {
+  constructor(renderer: Renderer, onMove: (moves: readonly Move[], dropped: boolean) => void, onCursor: (square: Square) => void) {
     this.renderer = renderer;
     this.#onMove = onMove;
-    this.#onTouch = onTouch;
+    this.#onCursor = onCursor;
     const { canvas } = renderer;
     canvas.addEventListener('pointerdown', (event) => this.#down(event));
     canvas.addEventListener('pointermove', (event) => this.#drag(event));
     canvas.addEventListener('pointerup', (event) => this.#up(event));
     canvas.addEventListener('pointercancel', () => this.#release());
+    canvas.addEventListener('keydown', (event) => this.#key(event));
+    canvas.addEventListener('blur', () => { this.#cursor = null; this.#mark(); });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     requestAnimationFrame((now) => this.#frame(now));
   }
@@ -66,12 +92,9 @@ export class Stage {
 
   /** Coloca una posición de golpe; con `entrance`, las figuras caen del cielo. */
   set(position: Position, last: Move | null, playable: boolean, entrance = false): void {
-    this.#tweens.forEach(({ done }) => done());
-    this.#tweens.clear();
+    this.#halt();
     this.#units.clear();
-    this.#leaving.clear();
     this.#chunks.length = 0;
-    this.#wave = null;
     position.board.forEach((piece, square) => {
       if (piece) this.#units.set(square, this.#unit(piece.type, piece.color, square));
     });
@@ -87,6 +110,47 @@ export class Stage {
     }
   }
 
+  /** Pasa a otra posición sin efectos, llevando cada figura a su sitio: para deshacer y repetir. */
+  go(position: Position, last: Move | null, playable: boolean): void {
+    const before = this.#position!;
+    this.#halt();
+    const travels = [...pieceOrigins(before, position)].map(([to, from]) => ({ to, unit: this.#units.get(from)!, from }));
+    for (const { from } of travels) this.#units.delete(from);
+    const moved = new Map(travels.map(({ to, unit }) => [to, unit]));
+    position.board.forEach((piece, square) => {
+      const here = this.#units.get(square);
+      if (!piece) this.#units.delete(square);
+      else if (moved.has(square)) {
+        const unit = moved.get(square)!;
+        unit.kind = piece.type;
+        this.#units.set(square, unit);
+        void this.#travel(unit, square, true);
+      } else if (here?.color !== piece.color || here.kind !== piece.type) {
+        const unit = this.#unit(piece.type, piece.color, square);
+        this.#units.set(square, unit);
+        void this.#tween(220, (t) => { unit.place.s = t; });
+      }
+    });
+    this.#settle(position, last, playable);
+  }
+
+  /** Corta lo que esté a medias y deja cada figura en su casilla. */
+  #halt(): void {
+    this.#run++;
+    const pending = [...this.#tweens];
+    this.#tweens.clear();
+    for (const { done } of pending) done();
+    this.#leaving.clear();
+    this.#wave = null;
+    this.#speed = 1;
+    this.#rush = this.#filming = this.orbit = false;
+    for (const [square, unit] of this.#units) {
+      unit.kind = this.#position?.board[square]?.type ?? unit.kind;
+      unit.flash = 0;
+      Object.assign(unit.place, { rx: 0, rz: 0 }, this.#unit(unit.kind, unit.color, square).place);
+    }
+  }
+
   #unit(kind: string, color: Color, square: Square): Unit {
     return { kind, color, place: { x: columnOf(square), y: 0, z: depthOf(square), s: 1, ry: kind === 'n' ? heading(color) : 0 }, flash: 0 };
   }
@@ -95,11 +159,14 @@ export class Stage {
     this.#position = position;
     this.#last = last;
     this.#playable = playable;
+    this.#hint = [];
     this.#select(null);
   }
 
   /** Anima una jugada legal desde la posición que se ve. */
-  async play(move: Move, playable: boolean, dropped: boolean): Promise<void> {
+  async play(move: Move, { playable, dropped = false, plain = false }: PlayOptions): Promise<void> {
+    this.#halt();
+    const run = this.#run;
     const before = this.#position!;
     const after = applyMove(before, move);
     const taken = isEnPassant(before, move) ? move.to + (before.turn === 'w' ? -8 : 8) : move.to;
@@ -112,12 +179,38 @@ export class Stage {
     for (const { from } of travels) this.#units.delete(from);
     for (const { to, unit } of travels) this.#units.set(to, unit);
     this.#settle(after, move, playable);
+
+    const cinema = this.camera === 'cine' && !plain && !calm() && !this.#top;
+    const check = isInCheck(after);
+    const close = cinema && Boolean(victim || move.promotion);
+    if (close) {
+      this.#filming = true;
+      void this.#fly(this.#closeUp(move.to), 650);
+      if (!dropped) await this.#hold(300);
+      if (run !== this.#run) return;
+    }
     await Promise.all(travels.map(({ to, unit }) => this.#travel(unit, to, dropped && to === move.to)));
+    if (run !== this.#run) return;
+    if (close && dropped) await this.#hold(420);
+    if (run !== this.#run) return;
     if (move.promotion) this.#crown(this.#units.get(move.to)!, move.promotion);
     if (victim) {
       const push: Vec = [Math.sign(columnOf(move.to) - columnOf(move.from)), 0, Math.sign(depthOf(move.to) - depthOf(move.from))];
       this.#take(victim, push);
-      await this.#tween(260, () => {});
+      if (!close) await this.#tween(260, () => {});
+    }
+    if (close) {
+      this.#speed = 0.28;
+      await this.#hold(520);
+      if (run !== this.#run) return;
+      this.#speed = 1;
+      await this.#hold(420);
+    }
+    if (cinema && check && run === this.#run) {
+      this.#filming = true;
+      const king = after.board.findIndex((piece) => piece?.type === 'k' && piece.color === after.turn);
+      await this.#fly({ ...this.#closeUp(king), zoom: 0.6 }, 480);
+      if (run === this.#run) await this.#hold(420);
     }
   }
 
@@ -229,7 +322,14 @@ export class Stage {
     if (calm()) return;
     const entry = [...this.#units].find(([, unit]) => unit.color === loser && unit.kind === 'k');
     if (!entry) return;
-    const [, king] = entry;
+    const [square, king] = entry;
+    const run = this.#run;
+    const cinema = this.camera === 'cine' && !this.#top;
+    if (cinema) {
+      this.#filming = true;
+      await this.#fly({ ...this.#closeUp(square), zoom: 0.55 }, 700);
+      if (run !== this.#run) return;
+    }
     const at: Vec = [king.place.x, 0, king.place.z];
     if (this.mate === 'onda') {
       this.#wave = { at, start: this.#clock };
@@ -252,12 +352,15 @@ export class Stage {
         this.#burst(at[0], at[2], [0.7, 1.1, 2.4], 44);
         king.flash = 1.6;
         await this.#tween(230, (t) => { king.flash = 1.6 * (1 - t); });
+        if (run !== this.#run) return;
       }
     }
     const fall = async (unit: Unit, wait: number, side: number): Promise<void> => {
       const { place } = unit;
       await this.#tween(520, (t) => { place.rz = -side * 0.14 * Math.sin(Math.PI * 2 * t) * t; }, wait);
+      if (run !== this.#run) return;
       await this.#tween(480, (t) => { place.rz = side * 1.5 * t ** 2.4; place.y = 0.24 * t * t; });
+      if (run !== this.#run) return;
       this.#dust(place.x - side * 0.6, place.z, 12, 1);
       this.renderer.shake = 0.05;
       await this.#tween(260, (t) => { place.rz = side * (1.5 - 0.16 * Math.sin(Math.PI * t)); });
@@ -265,7 +368,14 @@ export class Stage {
     if (this.mate === 'derrumbe') for (const unit of this.#units.values()) {
       if (unit.color === loser && unit !== king) void fall(unit, 600 + 170 * Math.hypot(unit.place.x - at[0], unit.place.z - at[2]), Math.random() < 0.5 ? -1 : 1);
     }
+    if (cinema) this.#speed = 0.6;
     await fall(king, this.mate === 'onda' ? 500 : 0, 1);
+    if (run !== this.#run) return;
+    this.#speed = 1;
+    this.#filming = false;
+    if (this.camera === 'fija') return;
+    await this.#fly({ ...this.#seated(), pitch: 0.55, zoom: 0.92 }, 1500);
+    if (run === this.#run) this.orbit = true;
   }
 
   // Partículas
@@ -290,12 +400,17 @@ export class Stage {
 
   // Tiempo
 
-  #tween(ms: number, run: (t: number) => void, wait = 0): Promise<void> {
+  #tween(ms: number, run: (t: number) => void, wait = 0, real = false): Promise<void> {
     if (calm()) {
       run(1);
       return Promise.resolve();
     }
-    return new Promise((done) => { this.#tweens.add({ start: this.#clock + wait, ms, run, done }); });
+    return new Promise((done) => { this.#tweens.add({ start: (real ? this.#real : this.#clock) + wait, ms, real, run, done }); });
+  }
+
+  /** Espera en tiempo de verdad, sin que la frene la cámara lenta. */
+  #hold(ms: number): Promise<void> {
+    return this.#tween(ms, () => {}, 0, true);
   }
 
   #frame(now: number): void {
@@ -308,11 +423,15 @@ export class Stage {
       this.renderer.quality *= 0.82;
       this.#frames.slow = 0;
     }
-    const step = Math.min(gap, 60) / 1000;
+    const real = (Math.min(gap, 60) / 1000) * (this.#rush ? 7 : 1);
+    const step = real * this.#speed;
+    this.#real += real * 1000;
     this.#clock += step * 1000;
     for (const tween of [...this.#tweens]) {
-      if (this.#clock < tween.start) continue;
-      const t = clamp((this.#clock - tween.start) / tween.ms);
+      const now = tween.real ? this.#real : this.#clock;
+      // Una animación anterior de este mismo fotograma puede haber cortado las demás.
+      if (now < tween.start || !this.#tweens.has(tween)) continue;
+      const t = clamp((now - tween.start) / tween.ms);
       tween.run(t);
       if (t === 1 && this.#tweens.delete(tween)) tween.done();
     }
@@ -335,10 +454,10 @@ export class Stage {
       if (chunk.age > 1.3) place.s *= Math.exp(-step * 7);
       if (chunk.age > 1.9) this.#chunks.splice(i, 1);
     }
-    const ease = 1 - Math.exp(-step * 6);
-    this.renderer.pitch += (this.#pitch - this.renderer.pitch) * ease;
-    this.renderer.yaw += (this.#yaw - this.renderer.yaw) * ease;
-    this.renderer.zoom += (1 - this.renderer.zoom) * ease * 0.45;
+    if (this.orbit && !calm()) this.#shot = { ...this.#shot, yaw: this.#shot.yaw + real * 0.07 };
+    this.#eased += (this.#turn - this.#eased) * (1 - Math.exp(-real * 9));
+    Object.assign(this.renderer, { yaw: this.#shot.yaw + this.#eased, pitch: this.#shot.pitch, zoom: this.#shot.zoom, lookX: this.#shot.x, lookZ: this.#shot.z });
+    this.renderer.canvas.toggleAttribute('data-film', this.#filming);
     this.#paintWave();
     const solids = [...this.#units, ...[...this.#leaving].map((unit) => [-1, unit] as const)].map(([square, { kind, color, place, flash }]): Solid =>
       ({ kind, color, place, flash, ...(square === this.#selected ? { hint: GOLD } : {}) }));
@@ -357,31 +476,136 @@ export class Stage {
 
   // Cámara
 
-  view(top: boolean): void {
-    this.#pitch = top ? 1.42 : 0.78;
-    this.#yaw = 0;
+  get filming(): boolean {
+    return this.#filming;
   }
 
-  /** Acercamiento de cine al estrenar escenario. */
-  sweep(): void {
-    if (calm()) return;
-    this.renderer.zoom = 1.38;
-    this.renderer.yaw = 0.42;
+  /** El plano de quien juega con ese color, por el camino más corto desde donde esté la cámara. */
+  #seated(): Shot {
+    const goal = this.#seat === 'w' ? 0 : Math.PI;
+    const turn = ((((goal - this.#shot.yaw) % (Math.PI * 2)) + Math.PI * 3 - 1e-6) % (Math.PI * 2)) - Math.PI + 1e-6;
+    return { yaw: this.#shot.yaw + turn, pitch: this.#top ? PITCH.top : PITCH.seat, zoom: 1, x: 0, z: 0 };
+  }
+
+  /** Plano corto de una casilla, un poco de lado para que se vea entre las figuras. */
+  #closeUp(square: Square): Shot {
+    const [x, z] = [columnOf(square), depthOf(square)];
+    const side = (Math.cos(this.#shot.yaw) > 0 ? x : -x) > 0 ? 1 : -1;
+    return { yaw: this.#shot.yaw + side * 0.5, pitch: PITCH.close, zoom: 0.47, x: x * 0.9, z: z * 0.9 };
+  }
+
+  /** Lleva la cámara a un plano; `swoop` la baja y la acerca a mitad de vuelo. */
+  #fly(to: Shot, ms: number, swoop = 0): Promise<void> {
+    const from = { ...this.#shot, yaw: this.#shot.yaw + this.#eased };
+    const flight = ++this.#flight;
+    this.#turn = this.#eased = 0;
+    return this.#tween(ms, (t) => {
+      if (flight !== this.#flight) return;
+      const k = t * t * t * (t * (t * 6 - 15) + 10);
+      const arc = Math.sin(Math.PI * k) * swoop;
+      this.#shot = {
+        yaw: lerp(from.yaw, to.yaw, k), pitch: lerp(from.pitch, to.pitch, k) - arc * 0.34, zoom: lerp(from.zoom, to.zoom, k) - arc * 0.16,
+        x: lerp(from.x, to.x, k), z: lerp(from.z, to.z, k),
+      };
+    }, 0, true);
+  }
+
+  /** Sienta la cámara detrás de un color; si hay que cruzar el tablero, lo hace volando bajo. */
+  async sit(color: Color): Promise<void> {
+    const run = this.#run;
+    this.#seat = color;
+    this.orbit = false;
+    const to = this.#seated();
+    const across = Math.abs(to.yaw - this.#shot.yaw) > 1.5;
+    const still = Math.abs(to.yaw - this.#shot.yaw - this.#eased) + Math.abs(to.zoom - this.#shot.zoom) + Math.abs(to.pitch - this.#shot.pitch) < 0.01;
+    if (!still) {
+      this.#filming = across;
+      await this.#fly(to, across ? 1750 : 700, across && !this.#top ? 1 : 0);
+    }
+    if (run === this.#run) this.#rush = this.#filming = false;
+  }
+
+  /** Entrada de una partida: la cámara baja desde lejos hasta su sitio. */
+  async arrive(color: Color): Promise<void> {
+    this.#seat = color;
+    this.orbit = false;
+    this.#shot = { ...this.#seated() };
+    this.#shot = { yaw: this.#shot.yaw - 1.5, pitch: 0.42, zoom: 1.25, x: 0, z: 0 };
+    this.#filming = true;
+    const run = this.#run;
+    await this.#fly(this.#seated(), 2400);
+    if (run === this.#run) this.#rush = this.#filming = false;
+  }
+
+  /** Plano del menú: más bajo y dando vueltas. */
+  wander(): void {
+    const run = this.#run;
+    void this.#fly({ yaw: this.#shot.yaw + 0.5, pitch: 0.5, zoom: 0.95, x: 0, z: 0 }, 1600).then(() => { if (run === this.#run) this.orbit = true; });
+  }
+
+  view(top: boolean): void {
+    this.#top = top;
+    void this.sit(this.#seat);
+  }
+
+  /** Señala la figura que conviene mover y, si se da, también el destino. */
+  hint(...squares: Square[]): void {
+    this.#select(null);
+    this.#hint = squares;
+    this.#mark();
   }
 
   // Señales y toques
 
   #select(square: Square | null): void {
     this.#selected = square;
-    const position = this.#position!;
-    this.#moves = square === null ? [] : legalMoves(position, square);
+    this.#moves = square === null ? [] : legalMoves(this.#position!, square);
+    if (square !== null) this.#hint = [];
+    this.#mark();
+  }
+
+  #mark(): void {
+    const position = this.#position;
+    if (!position) return;
     const { marks } = this.renderer;
     const mark = (at: Square, value: number): void => { marks[cellOf(at) * 4] = value; };
-    for (let i = 0; i < 64; i++) marks[i * 4] = 0;
+    for (let i = 0; i < 64; i++) marks[i * 4] = marks[i * 4 + 2] = 0;
     if (this.#last) for (const at of [this.#last.from, this.#last.to]) mark(at, MARK.last);
     if (isInCheck(position)) mark(position.board.findIndex((piece) => piece?.type === 'k' && piece.color === position.turn), MARK.check);
-    if (square !== null) mark(square, MARK.selected);
+    this.#hint.forEach((at, i) => mark(at, i === 0 ? MARK.selected : MARK.target));
+    if (this.#selected !== null) mark(this.#selected, MARK.selected);
     for (const move of this.#moves) mark(move.to, isCapture(position, move) ? MARK.capture : MARK.target);
+    if (this.#cursor !== null) marks[cellOf(this.#cursor) * 4 + 2] = 255;
+  }
+
+  /** Juega a esa casilla si se puede. Al coronar hay varias jugadas y elige la interfaz. */
+  #attempt(to: Square | null, dropped: boolean): boolean {
+    const moves = this.#moves.filter((move) => move.to === to);
+    if (moves.length === 0) return false;
+    if (moves.length > 1 && dropped) this.#return(moves[0]!.from);
+    this.#onMove(moves, dropped && moves.length === 1);
+    return true;
+  }
+
+  #owns(square: Square | null): square is Square {
+    return square !== null && this.#playable && this.#position?.board[square]?.color === this.#position?.turn;
+  }
+
+  #key(event: KeyboardEvent): void {
+    if (!this.active) return;
+    const step = { ArrowUp: 8, ArrowDown: -8, ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (step !== undefined) {
+      event.preventDefault();
+      const [from, way] = [this.#cursor, this.#seat === 'w' ? step : -step];
+      if (from === null) this.#cursor = this.#seat === 'w' ? 12 : 52;
+      else if (from + way >= 0 && from + way < 64 && (Math.abs(way) === 8 || from >> 3 === (from + way) >> 3)) this.#cursor = from + way;
+      this.#mark();
+      this.#onCursor(this.#cursor!);
+    } else if ((event.key === 'Enter' || event.key === ' ') && this.#cursor !== null) {
+      event.preventDefault();
+      if (this.#filming) this.#rush = true;
+      else if (!this.#attempt(this.#cursor, false)) this.#select(this.#owns(this.#cursor) && this.#cursor !== this.#selected ? this.#cursor : null);
+    } else if (event.key === 'Escape') this.#select(null);
   }
 
   #floor(event: PointerEvent, height = 0): Vec {
@@ -412,17 +636,21 @@ export class Stage {
   }
 
   #down(event: PointerEvent): void {
-    if (!this.#position || this.#press || !event.isPrimary || event.button !== 0) return;
-    this.#onTouch();
+    if (!this.active || !this.#position || this.#press || !event.isPrimary || event.button !== 0) return;
+    if (this.#filming) {
+      this.#rush = true;
+      return;
+    }
+    if (this.#cursor !== null) this.#cursor = null;
     const floor = this.#squareUnder(event);
     const target = floor !== null && this.#moves.some(({ to }) => to === floor);
     // Una figura alta puede tapar la casilla de otra: si la que se ve no puede mover, vale la de detrás.
     const seen = [this.#figureUnder(event), floor].filter((square) => square !== null);
     const under = target ? null : seen.find((square) => legalMoves(this.#position!, square).length > 0) ?? seen[0] ?? null;
-    const own = under !== null && this.#playable && this.#position.board[under]?.color === this.#position.turn;
+    const own = this.#owns(under);
     this.#press = {
       id: event.pointerId, x: event.clientX, y: event.clientY, square: target ? floor : own ? under : null,
-      again: own && under === this.#selected, dragging: false, yaw: this.#yaw,
+      again: own && under === this.#selected, dragging: false, yaw: this.#turn,
     };
     if (own) this.#select(under);
     else if (!target) this.#select(null);
@@ -439,7 +667,7 @@ export class Stage {
       const [x, , z] = this.#floor(event, 0.55);
       Object.assign(unit.place, { x: clamp(x, -5, 5), z: clamp(z, -5, 5), y: 0.45 });
     } else if (press.square === null) {
-      this.#yaw = clamp(press.yaw - (event.clientX - press.x) * 0.0035, -0.65, 0.65);
+      this.#turn = clamp(press.yaw - (event.clientX - press.x) * 0.0035, -0.65, 0.65);
     }
   }
 
@@ -448,13 +676,8 @@ export class Stage {
     if (!press || press.id !== event.pointerId) return;
     const dragged = press.dragging && press.square === this.#selected;
     const square = this.#squareUnder(event, dragged ? 0.45 : 0);
-    const move = this.#moves.find(({ to }) => to === square);
     this.#press = null;
-    if (move && (dragged || square === press.square)) {
-      // Aquí se corona siempre dama: es una muestra, no la partida.
-      this.#onMove(this.#moves.find(({ to, promotion }) => to === square && (!promotion || promotion === 'q')) ?? move, dragged);
-      return;
-    }
+    if ((dragged || square === press.square) && this.#attempt(square, dragged)) return;
     this.#return(press.square);
     if (press.again && !press.dragging) this.#select(null);
   }

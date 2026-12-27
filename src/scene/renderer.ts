@@ -1,7 +1,7 @@
 import { ARENAS, FIGURES, HOURS, TILES, raise } from './arenas.ts';
 import type { Arena, ArenaName, BuiltArena, FigureName, HourName, TileName } from './arenas.ts';
 import { Builder, KIND, STRIDE } from './builder.ts';
-import { add, clamp, cross, dot, lerp, multiply, ortho, perspective, pose, smooth, view } from './math.ts';
+import { add, clamp, cross, lerp, multiply, ortho, perspective, pose, smooth, view } from './math.ts';
 import type { Mat, Pose, Vec } from './math.ts';
 import {
   BLUR_FRAGMENT, FINAL_FRAGMENT, LIQUID_FRAGMENT, PARTICLE_FRAGMENT, PARTICLE_VERTEX, SCREEN_VERTEX, SHADOW_FRAGMENT,
@@ -37,6 +37,9 @@ export class Renderer {
   yaw = 0;
   pitch = 0.78;
   zoom = 1;
+  /** Punto del tablero al que mira. */
+  lookX = 0;
+  lookZ = 0;
   shake = 0;
   quality = 1;
   readonly #gl: WebGL2RenderingContext;
@@ -74,6 +77,7 @@ export class Renderer {
   #time = 20;
   #eye: Vec = [0, 10, 10];
   #forward: Vec = [0, -1, 0];
+  #up: Vec = [0, 0, -1];
   #matrix: Mat = pose({});
 
   constructor(canvas: HTMLCanvasElement, figures: ArrayBuffer) {
@@ -314,23 +318,24 @@ export class Renderer {
   #aim(): void {
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const [s, c] = [Math.sin(this.pitch), Math.cos(this.pitch)];
-    const forward: Vec = [Math.sin(this.yaw) * -c, -s, Math.cos(this.yaw) * -c];
-    const up: Vec = [Math.sin(this.yaw) * -s, c, Math.cos(this.yaw) * -s];
-    const right = cross(forward, up);
-    const target: Vec = [0, 0, aspect > 1 ? 0.05 : -0.4];
     // La distancia justa para que quepa el tablero con sus figuras, sea cual sea la pantalla.
-    const wide = aspect > 1 ? 5.3 : 4.35;
+    // Se calcula como si se mirara desde las blancas: vale igual para cualquier giro.
+    const [wide, middle] = aspect > 1 ? [5.3, 0.05] : [4.35, -0.4];
     const above = smooth(0.8, 1.4, this.pitch);
     let far = 5;
     for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-9, -5.6, above), 6.2] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.9 : 0]) {
-      const p = add([x, y, z], target, -1);
-      const depth = dot(p, forward);
-      far = Math.max(far, Math.abs(dot(p, right)) / (FOV * aspect * 0.985) - depth, Math.abs(dot(p, up)) / (FOV * 0.97) - depth);
+      const depth = -s * y - c * (z - middle);
+      far = Math.max(far, Math.abs(x) / (FOV * aspect * 0.985) - depth, Math.abs(c * y - s * (z - middle)) / (FOV * 0.97) - depth);
     }
+    const back: Vec = [Math.sin(this.yaw), 0, Math.cos(this.yaw)];
+    const forward: Vec = [-c * back[0], -s, -c * back[2]];
+    const up: Vec = [-s * back[0], c, -s * back[2]];
     const jolt: Vec = [Math.sin(this.#time * 71) * this.shake, Math.cos(this.#time * 83) * this.shake, 0];
+    const target = add([this.lookX, 0, this.lookZ], back, middle * this.zoom);
     this.#forward = forward;
+    this.#up = up;
     this.#eye = add(add(target, forward, -far * this.zoom), jolt);
-    this.#matrix = multiply(perspective(FOV, aspect, 2, 120), view(this.#eye, forward, up));
+    this.#matrix = multiply(perspective(FOV, aspect, 2, 140), view(this.#eye, forward, up));
   }
 
   /** Rayo que sale de la cámara y pasa por un punto de la pantalla. */
@@ -338,20 +343,9 @@ export class Renderer {
     const box = this.canvas.getBoundingClientRect();
     const x = ((clientX - box.left) / box.width) * 2 - 1;
     const y = 1 - ((clientY - box.top) / box.height) * 2;
-    const right = cross(this.#forward, [Math.sin(this.yaw) * -Math.sin(this.pitch), Math.cos(this.pitch), Math.cos(this.yaw) * -Math.sin(this.pitch)]);
-    const up = cross(right, this.#forward);
+    const right = cross(this.#forward, this.#up);
+    const up = this.#up;
     return { from: this.#eye, to: add(add(this.#forward, right, x * FOV * (box.width / box.height)), up, y * FOV) };
-  }
-
-  /** Dónde cae en la pantalla un punto de la escena. */
-  project([x, y, z]: Vec): { x: number; y: number } {
-    const m = this.#matrix;
-    const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
-    const box = this.canvas.getBoundingClientRect();
-    return {
-      x: box.left + ((m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) / w * 0.5 + 0.5) * box.width,
-      y: box.top + (0.5 - (m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) / w * 0.5) * box.height,
-    };
   }
 
   // Fotograma
@@ -438,6 +432,7 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.#glyphs);
     gl.uniform1i(this.#world.at('uGlyphs'), 2);
+    gl.uniform1f(this.#world.at('uTurned'), Math.cos(this.yaw) < 0 ? 1 : 0);
     gl.uniform3f(this.#world.at('uHint'), 0, 0, 0);
     gl.uniform1f(this.#world.at('uFlash'), 0);
     drawAll(this.#world, true, true);

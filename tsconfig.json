@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src", "test", "tools", "propuestas"]
+  "include": ["src", "test", "tools"]
 }

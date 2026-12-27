@@ -3,12 +3,62 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#12151f" />
     <title>Jaque</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon.png" />
+    <link rel="apple-touch-icon" href="./icon.png" />
     <link rel="stylesheet" href="/src/ui/styles.css" />
   </head>
-  <body>
-    <main id="app"></main>
+  <body data-screen="menu">
+    <canvas id="board" tabindex="0" aria-label="Tablero. Muévete con las flechas y pulsa Intro para elegir figura y destino."></canvas>
+    <div id="bars" aria-hidden="true"></div>
+    <p id="caption" aria-hidden="true"></p>
+
+    <nav id="menu" aria-label="Menú">
+      <h1>Jaque</h1>
+      <button type="button" id="resume" data-go="resume" hidden><b>Continuar</b><small></small></button>
+      <button type="button" data-go="duo"><b>Dos jugadores</b><small>En este mismo dispositivo</small></button>
+      <button type="button" data-go="rival"><b>Contra la máquina</b><small>Cinco niveles</small></button>
+      <button type="button" data-go="games"><b>Mis partidas</b><small>Retomarlas o verlas otra vez</small></button>
+      <button type="button" data-go="settings"><b>Personalización</b><small>Escenarios, tablero y efectos</small></button>
+    </nav>
+
+    <main id="play">
+      <div id="far" class="plate"></div>
+      <div id="near" class="plate"></div>
+      <div id="record">
+        <p id="status" role="status"></p>
+        <div id="moves" role="group" aria-label="Jugadas"></div>
+      </div>
+      <div id="actions">
+        <span class="live">
+          <button type="button" id="undo" data-go="undo">Deshacer</button>
+          <button type="button" id="hint" data-go="hint">Pista</button>
+          <button type="button" id="draw" data-go="draw">Tablas</button>
+          <button type="button" data-go="resign">Abandonar</button>
+        </span>
+        <span class="past">
+          <button type="button" id="first" data-go="first" aria-label="Ir al principio">«</button>
+          <button type="button" id="previous" data-go="previous" aria-label="Jugada anterior">‹</button>
+          <button type="button" id="autoplay" data-go="autoplay">Reproducir</button>
+          <button type="button" id="next" data-go="next" aria-label="Jugada siguiente">›</button>
+          <button type="button" id="last" data-go="last" aria-label="Ir al final">»</button>
+          <button type="button" data-go="branch">Jugar desde aquí</button>
+        </span>
+        <span>
+          <button type="button" id="top" data-go="top">Desde arriba</button>
+          <button type="button" data-go="settings">Personalizar</button>
+          <button type="button" data-go="menu">Menú</button>
+        </span>
+      </div>
+    </main>
+
+    <aside id="drawer" hidden></aside>
+    <dialog id="ask"></dialog>
+    <p id="notice" role="alert"></p>
+    <p id="cursor" class="hidden" aria-live="polite"></p>
+    <p id="loading">Levantando el escenario…</p>
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
 </html>

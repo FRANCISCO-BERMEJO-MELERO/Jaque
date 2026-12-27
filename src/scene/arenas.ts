@@ -112,15 +112,15 @@ export class Kit {
     this.b.at({ x, z, ...more, y: this.#height(x, z) + (more.y ?? 0) }, build);
   }
 
-  /** Reparte cosas por el terreno. Las altas nunca van delante del tablero, para no taparlo. */
+  /** Reparte cosas por el terreno. Las altas nunca van pegadas al tablero, para no taparlo. */
   scatter(count: number, { room = 0.8, tall = false, wet = false, where = (): boolean => true }: {
     room?: number; tall?: boolean; wet?: boolean; where?: (x: number, z: number) => boolean;
   }, build: (x: number, z: number) => void): void {
     const { b } = this;
-    for (let placed = 0, tries = 0; placed < count && tries < count * 30; tries++) {
-      const [x, z] = [b.between(-15, 15), b.between(-15, 9.5)];
+    for (let placed = 0, tries = 0; placed < count * 1.35 && tries < count * 40; tries++) {
+      const [x, z] = [b.between(-15, 15), b.between(-15, 17)];
       if (Math.max(Math.abs(x), Math.abs(z)) < 6.35 + (tall ? 0.6 : 0)) continue;
-      if (tall && z > -6 && (z > 5 || Math.abs(x) < 7.2)) continue;
+      if (tall && z > -6 && z < 10.5 && (z > 5 || Math.abs(x) < 7.2)) continue;
       if (!where(x, z) || (this.#height(x, z) < this.#liquid + 0.08) !== wet) continue;
       if (this.#taken.some(([tx, tz, r]) => Math.hypot(tx - x, tz - z) < (r + room) * 0.8)) continue;
       this.put(x, z, () => build(x, z), { ry: b.between(0, 6.28) }, room);
@@ -750,8 +750,8 @@ export interface BuiltArena { readonly scenery: Float32Array; readonly liquid: F
 export function raise(name: ArenaName): BuiltArena {
   const arena: Arena = ARENAS[name];
   const kit = new Kit(Object.keys(ARENAS).indexOf(name) + 1, arena.height, arena.liquid?.y);
-  const [columns, rows] = [170, 116];
-  const at = (i: number, j: number): [number, number] => [lerp(-27, 27, i / columns), lerp(-21, 13, j / rows)];
+  const [columns, rows] = [170, 146];
+  const at = (i: number, j: number): [number, number] => [lerp(-27, 27, i / columns), lerp(-21, 23, j / rows)];
   const e = 0.15;
   kit.b.grid(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: columns + 1 }, (_, i): Vec => {
     const [x, z] = at(i, j);
@@ -765,7 +765,7 @@ export function raise(name: ArenaName): BuiltArena {
   if (arena.liquid) {
     const { y } = arena.liquid;
     const b = new Builder();
-    b.grid(Array.from({ length: 101 }, (_, j) => Array.from({ length: 141 }, (_, i): Vec => [lerp(-27, 27, i / 140), y, lerp(-21, 13, j / 100)])),
+    b.grid(Array.from({ length: 131 }, (_, j) => Array.from({ length: 141 }, (_, i): Vec => [lerp(-27, 27, i / 140), y, lerp(-21, 23, j / 130)])),
       (x, _y, z) => [Math.max(0, y - arena.height(x, z)), 0, 0], {}, false, true);
     liquid = b.mesh();
   }

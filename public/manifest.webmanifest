@@ -1,0 +1,11 @@
+{
+  "name": "Jaque",
+  "short_name": "Jaque",
+  "description": "Ajedrez en escenarios 3D, para dos o contra la máquina",
+  "lang": "es",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#12151f",
+  "theme_color": "#12151f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

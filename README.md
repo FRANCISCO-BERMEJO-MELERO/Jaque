@@ -1,12 +1,12 @@
 # Jaque
 
-Aplicación web para practicar ajedrez y aprender de los propios errores. De momento se puede mover por los dos bandos en el tablero; el rival está hecho, pero aún no está conectado.
+Ajedrez en escenarios 3D, para dos en el mismo dispositivo o contra la máquina. Las partidas se guardan solas y se pueden retomar o repetir. Funciona en el navegador, sin servidor y sin conexión.
 
-Requiere Node 22.18 o posterior.
+Requiere Node 22.18 o posterior. La primera instalación descarga unos 200 MB, casi todo Stockfish.
 
 ```sh
 npm install
-npm run dev
+npm run dev         # abre la dirección que aparece
 npm test
 npm run typecheck
 ```
