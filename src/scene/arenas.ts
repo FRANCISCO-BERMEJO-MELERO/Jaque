@@ -137,8 +137,10 @@ export class Kit {
 
 const edge = (x: number, z: number): number => Math.max(Math.abs(x), Math.abs(z));
 /** Explanada bajo el tablero que se funde con el terreno. */
-const around = (wild: (x: number, z: number) => number, from = 5.9, to = 7.8) => (x: number, z: number): number =>
-  lerp(-0.45, wild(x, z), smooth(from, to, edge(x, z) + 0.5 * (noise(x * 0.8, z * 0.8) - 0.5)));
+const around = (wild: (x: number, z: number) => number, from = 5.9, to = 7.8) => (x: number, z: number): number => {
+  const far = smooth(from, to, edge(x, z) + 0.5 * (noise(x * 0.8, z * 0.8) - 0.5));
+  return far === 0 ? -0.45 : lerp(-0.45, wild(x, z), far);
+};
 
 /** Estrado que rodea el tablero, con escalón y cuatro pedestales. */
 function podium({ b }: Kit, stone: Vec, trim: Vec, finish: Finish, corner: (x: number, z: number) => void, gloss = 0.2): void {
@@ -338,7 +340,8 @@ export const ARENAS = {
     light: light([-0.7, 0.8, 0.2], '#ffd0a8', 1.9, '#8fb2ef', 1.05, '#8794c0', '#93a9d6', 0.88), fog: [12, 20],
     liquid: { kind: 0, y: -0.75, shallow: C('#9fd4ea'), deep: C('#2f6f9f'), foam: C('#ffffff') },
     height: around((x, z) => {
-      const peak = (px: number, pz: number, h: number, r: number): number => h * Math.max(0, 1 - Math.hypot(x - px, z - pz) / r) ** 1.15 * (0.75 + 0.5 * fbm(x * 1.3, z * 1.3));
+      const rough = 0.75 + 0.5 * fbm(x * 1.3, z * 1.3);
+      const peak = (px: number, pz: number, h: number, r: number): number => h * Math.max(0, 1 - Math.hypot(x - px, z - pz) / r) ** 1.15 * rough;
       return 0.15 + 0.5 * fbm(x * 0.35, z * 0.35) - 1.7 * smooth(3, 1.6, Math.hypot(x - 9, (z - 1) * 0.75)) + peak(-6, -14, 6, 5.5) + peak(1, -16.5, 7, 6) + peak(8, -14.5, 5.4, 5) + peak(-14, -7, 4.4, 4.5);
     }),
     ground: (x, z, _h, steep) => mix(mix(C('#e9f0fb'), C('#cbd9f0'), fbm(x, z)), C('#5d6b86'), smooth(0.5, 0.72, steep + 0.12 * noise(x * 3, z * 3))),
