@@ -4,15 +4,20 @@
  */
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { KIND, STRIDE } from '../src/scene/builder.ts';
-import { add, clamp, lerp, unit } from '../src/scene/math.ts';
+import { add, clamp, cross, dot, lerp, unit } from '../src/scene/math.ts';
 import type { Vec } from '../src/scene/math.ts';
 import { SCULPTURES } from './sculptures.ts';
+
+interface Mesh { readonly points: Float32Array; readonly index: Uint32Array }
+type Triangle = [number, number, number];
+/** Curvatura que se admite en un lado al simplificar: menos conserva más triángulos. */
+const BEND = 0.012;
 
 /**
  * Pasa una figura de función de distancia a malla: un vértice por cada cubo que cruza
  * la superficie, ajustado después hasta quedar justo encima.
  */
-function sculpt(name: string, step = 0.021): { readonly points: Float32Array; readonly index: Uint32Array } {
+function sculpt(name: string, step = 0.021): Mesh {
   const { solid, brass } = SCULPTURES[name]!();
   const [nx, ny, nz] = [Math.ceil(0.82 / step), Math.ceil(1.68 / step), Math.ceil(0.82 / step)];
   const at = (i: number, j: number, k: number): number => (k * (ny + 1) + j) * (nx + 1) + i;
@@ -64,6 +69,64 @@ function sculpt(name: string, step = 0.021): { readonly points: Float32Array; re
   return { points: new Float32Array(points), index: new Uint32Array(index) };
 }
 
+/**
+ * Quita los vértices que no aportan forma: cada uno se junta con un vecino mientras los triángulos que quedan
+ * sigan pegados a la superficie. Donde la figura es lisa bastan unos pocos; en los cantos no se toca nada.
+ */
+function simplify({ points, index }: Mesh): Mesh {
+  const at = (v: number, k: number): Vec => [points[v * STRIDE + k]!, points[v * STRIDE + k + 1]!, points[v * STRIDE + k + 2]!];
+  const spots = Array.from({ length: points.length / STRIDE }, (_, v) => ({ p: at(v, 0), n: at(v, 3), brass: points[v * STRIDE + 6]! }));
+  const around = spots.map(() => new Set<Triangle>());
+  for (let i = 0; i < index.length; i += 3) {
+    const triangle: Triangle = [index[i]!, index[i + 1]!, index[i + 2]!];
+    for (const v of triangle) around[v]!.add(triangle);
+  }
+  const far = (a: number, b: number): number => Math.hypot(...add(spots[a]!.p, spots[b]!.p, -1));
+  /** Lo que un lado se separa de la superficie crece con su largo y con lo que gira la normal entre sus extremos. */
+  const smoothEdge = (a: number, b: number): boolean => {
+    const [s, t, long] = [spots[a]!, spots[b]!, far(a, b)];
+    return long < 0.16 && s.brass === t.brass && long * Math.acos(clamp(dot(s.n, t.n), -1)) < BEND;
+  };
+  const facing = (a: number, b: number, c: number): Vec => unit(cross(add(spots[b]!.p, spots[a]!.p, -1), add(spots[c]!.p, spots[a]!.p, -1)));
+  const neighbours = (v: number): Set<number> => new Set([...around[v]!].flat().filter((other) => other !== v));
+  const merges = (from: number, to: number, ring: Set<number>): boolean => {
+    // Con otro número de vecinos comunes se cerraría un agujero o se doblaría la malla.
+    if ([...neighbours(to)].filter((v) => ring.has(v)).length !== 2) return false;
+    if (![...ring].every((v) => v === to || smoothEdge(to, v))) return false;
+    return [...around[from]!].every((triangle) => {
+      if (triangle.includes(to)) return true;
+      const [a, b, c] = triangle.map((v) => (v === from ? to : v)) as unknown as Triangle;
+      const normal = facing(a, b, c);
+      return [a, b, c].every((v) => dot(normal, spots[v]!.n) > 0.94);
+    });
+  };
+  for (let changed = true; changed;) {
+    changed = false;
+    // En cada vuelta no se repite zona, para que la malla se aclare por igual.
+    const busy = new Set<number>();
+    for (let from = 0; from < spots.length; from++) {
+      if (busy.has(from) || around[from]!.size === 0) continue;
+      const ring = neighbours(from);
+      const to = [...ring].sort((a, b) => far(from, a) - far(from, b)).find((v) => merges(from, v, ring));
+      if (to === undefined) continue;
+      for (const triangle of [...around[from]!]) {
+        for (const v of triangle) around[v]!.delete(triangle);
+        if (triangle.includes(to)) continue;
+        triangle[triangle.indexOf(from)] = to;
+        for (const v of triangle) around[v]!.add(triangle);
+      }
+      for (const v of ring) busy.add(v);
+      changed = true;
+    }
+  }
+  const kept = spots.map((_, v) => v).filter((v) => around[v]!.size > 0);
+  const renamed = new Map(kept.map((v, i) => [v, i]));
+  return {
+    points: new Float32Array(kept.flatMap((v) => [...points.subarray(v * STRIDE, (v + 1) * STRIDE)])),
+    index: new Uint32Array([...new Set(kept.flatMap((v) => [...around[v]!]))].flat().map((v) => renamed.get(v)!)),
+  };
+}
+
 const EDGES = [
   [0, 0, 0, 1, 0, 0], [0, 1, 0, 1, 1, 0], [0, 0, 1, 1, 0, 1], [0, 1, 1, 1, 1, 1],
   [0, 0, 0, 0, 1, 0], [1, 0, 0, 1, 1, 0], [0, 0, 1, 0, 1, 1], [1, 0, 1, 1, 1, 1],
@@ -72,7 +135,7 @@ const EDGES = [
 
 const parts: Buffer[] = [];
 for (const name of 'pnbrqk') {
-  const { points, index } = sculpt(name);
+  const { points, index } = simplify(sculpt(name));
   const count = points.length / STRIDE;
   // Por vértice: posición en diezmilésimas, normal en 1/127 y si es de latón.
   const vertices = Buffer.alloc(count * 10);

@@ -56,7 +56,7 @@ export class Renderer {
   readonly #board: Mesh;
   readonly #chunk: Mesh;
   readonly #solids = new Map<string, Mesh>();
-  readonly #points = new Map<string, Float32Array>();
+  readonly #shapes = new Map<string, { readonly points: Float32Array; readonly index: Uint16Array }>();
   readonly #shadowBase: Target;
   readonly #shadowLive: Target;
   readonly #marksTexture: WebGLTexture;
@@ -195,10 +195,11 @@ export class Renderer {
       const mesh = this.#mesh(points);
       gl.bindVertexArray(mesh.vao);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(file.slice(at, at + indices * 2)), gl.STATIC_DRAW);
+      const index = new Uint16Array(file.slice(at, at + indices * 2));
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
       at += indices * 2;
       this.#solids.set(name, { ...mesh, count: indices, indexed: true });
-      this.#points.set(name, points);
+      this.#shapes.set(name, { points, index });
     }
   }
 
@@ -311,10 +312,31 @@ export class Renderer {
 
   /** Puntos de la superficie de una figura, para deshacerla en partículas. */
   surface(kind: string, count: number): { readonly at: Vec; readonly brass: boolean }[] {
-    const points = this.#points.get(kind)!;
+    const { points, index } = this.#shapes.get(kind)!;
+    const corner = (i: number): Vec => {
+      const v = index[i]! * STRIDE;
+      return [points[v]!, points[v + 1]!, points[v + 2]!];
+    };
+    // Los triángulos son desiguales: se eligen según su superficie para que los puntos queden repartidos.
+    const areas = new Float32Array(index.length / 3);
+    let total = 0;
+    for (let i = 0; i < areas.length; i++) {
+      const a = corner(i * 3);
+      areas[i] = total += Math.hypot(...cross(add(corner(i * 3 + 1), a, -1), add(corner(i * 3 + 2), a, -1)));
+    }
     return Array.from({ length: count }, () => {
-      const i = Math.floor(Math.random() * (points.length / STRIDE)) * STRIDE;
-      return { at: [points[i]!, points[i + 1]!, points[i + 2]!], brass: points[i + 6]! > 0 };
+      const goal = Math.random() * total;
+      let [low, high] = [0, areas.length - 1];
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (areas[middle]! < goal) low = middle + 1;
+        else high = middle;
+      }
+      const i = low * 3;
+      const [u, v] = [Math.random(), Math.random()];
+      const [s, t] = u + v > 1 ? [1 - u, 1 - v] : [u, v];
+      const a = corner(i);
+      return { at: add(add(a, add(corner(i + 1), a, -1), s), add(corner(i + 2), a, -1), t), brass: points[index[i]! * STRIDE + 6]! > 0 };
     });
   }
 
