@@ -753,6 +753,8 @@ export function raise(name: ArenaName): BuiltArena {
   const [columns, rows] = [170, 146];
   const at = (i: number, j: number): [number, number] => [lerp(-27, 27, i / columns), lerp(-21, 23, j / rows)];
   const e = 0.15;
+  // El terreno va el último: lo que tiene encima se dibuja antes y le ahorra esos píxeles.
+  arena.build(kit);
   kit.b.grid(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: columns + 1 }, (_, i): Vec => {
     const [x, z] = at(i, j);
     return [x, arena.height(x, z), z];
@@ -760,7 +762,6 @@ export function raise(name: ArenaName): BuiltArena {
     const steep = Math.hypot(arena.height(x + e, z) - arena.height(x - e, z), arena.height(x, z + e) - arena.height(x, z - e)) / (2 * e);
     return arena.ground(x, z, y, clamp(steep * 0.6));
   }, { kind: KIND.soil, ...arena.groundFinish, oneSided: true }, false, true);
-  arena.build(kit);
   let liquid: Float32Array | null = null;
   if (arena.liquid) {
     const { y } = arena.liquid;
