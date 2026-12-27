@@ -84,6 +84,12 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 **Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y solo se repiten las de lo que se mueve. Después la escena, el líquido y las partículas. Al final, el resplandor y el ajuste de color.
 
+**Que se reconozcan las figuras.** En la partida miden unos cincuenta píxeles, así que hay tres ayudas:
+
+- Un contorno, oscuro en las blancas y claro en las negras (`INK`). Es la misma malla algo más grande, de la que solo se dibuja la cara de atrás. La figura elegida lo lleva dorado.
+- La inclinación de la cámara, `PITCH.seat`. Con menos, cada fila tapa a la de detrás; con más, solo se ven coronillas.
+- Desde arriba, `#stand` recuesta las figuras dentro de su casilla para que enseñen el perfil. Solo cambia el dibujo: `Stage` no lo sabe.
+
 **Dos relojes.** `#clock` mueve las figuras y lo frena la cámara lenta. `#real` mueve la cámara y no se frena. Tocar durante un plano acelera los dos.
 
 **Rendimiento.** Si los fotogramas tardan más de 30 ms de forma continuada, `quality` baja la resolución por pasos, hasta algo menos de la mitad. No vuelve a subir hasta recargar.
@@ -105,6 +111,7 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
+
 ## Archivos generados
 
 | Archivo | Quién lo genera | ¿En el repositorio? |
@@ -112,10 +119,10 @@ Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por
 | `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `src/ui/figures/*.png` | `npm run figures` | Sí |
-| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 | Sí |
+| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 del plano del menú | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
 
-La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que ejecutar `npm run figures` para que coincidan las pequeñas.
+La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que ejecutar `npm run figures` para que coincidan las pequeñas, y repetir las miniaturas de los escenarios.
 
 **Sin conexión.** El service worker guarda todos los archivos en la primera visita. Solo se registra en la versión compilada. La página se pide a la red para recibir las novedades; lo demás sale de lo guardado.
 
@@ -138,4 +145,4 @@ El 3D, la cámara y la interfaz no tienen pruebas en el repositorio: se comprueb
 - No se ha probado en un móvil real ni en Safari.
 - No se han jugado partidas enteras contra cada nivel en la interfaz.
 - En el ordenador de desarrollo se midieron unos 36 fotogramas por segundo a 1088 × 810, con la galería anterior a la aplicación.
-- En perspectiva, las figuras altas tapan un poco a las de detrás.
+- En perspectiva, el rey y la dama aún tapan un poco a la figura de detrás.

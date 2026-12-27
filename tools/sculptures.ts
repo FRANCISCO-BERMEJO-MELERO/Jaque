@@ -99,77 +99,91 @@ const collar = (r: number, y: number): Point[] => [
 ];
 const band = (from: number, to: number) => (_x: number, y: number): boolean => y > from && y < to;
 
+/**
+ * En la partida cada figura mide unos cincuenta píxeles y se ve desde arriba. Por eso son bajas y anchas
+ * y el remate, que es lo que las distingue, está exagerado.
+ */
 export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
   p: () => ({
-    solid: lathe([...foot(0.27), ...curve([0.2, 0.16], [0.09, 0.26], [0.085, 0.46]), ...collar(0.17, 0.47), ...ball(0.67, 0.155)]),
-    brass: band(0.462, 0.538),
+    solid: lathe([...foot(0.27), ...curve([0.2, 0.16], [0.11, 0.22], [0.105, 0.38]), ...collar(0.185, 0.38), ...ball(0.575, 0.17)]),
+    brass: band(0.372, 0.448),
   }),
   r: () => {
     const body = lathe([
-      ...foot(0.31), ...curve([0.24, 0.16], [0.16, 0.3], [0.165, 0.6]), ...collar(0.225, 0.61),
-      ...curve([0.19, 0.68], [0.2, 0.74], [0.25, 0.76]), [0.255, 0.96], [0.175, 0.96], [0.17, 0.84], [0, 0.84],
+      ...foot(0.33), ...curve([0.26, 0.16], [0.2, 0.24], [0.2, 0.48]), ...collar(0.265, 0.48),
+      ...curve([0.23, 0.55], [0.24, 0.6], [0.305, 0.62]), [0.31, 0.88], [0.205, 0.88], [0.2, 0.7], [0, 0.7],
     ]);
     return {
       solid: (x, y, z) => {
-        const sector = Math.PI / 3;
-        const angle = Math.atan2(z, x) + sector / 2;
+        // Cuatro huecos en diagonal: de frente se ven tres almenas, como en los diagramas.
+        const sector = Math.PI / 2;
+        const angle = Math.atan2(z, x);
         const turned = angle - sector * Math.floor(angle / sector) - sector / 2;
         const radius = Math.hypot(x, z);
-        const slot = box(radius * Math.cos(turned) - 0.22, y - 0.96, radius * Math.sin(turned), [0.11, 0.09, 0.042], 0.01);
+        const slot = box(radius * Math.cos(turned) - 0.27, y - 0.88, radius * Math.sin(turned), [0.14, 0.13, 0.07], 0.01);
         return Math.max(body(x, y, z), -slot);
       },
-      brass: band(0.602, 0.678),
+      brass: band(0.472, 0.548),
     };
   },
   b: () => {
     const body = lathe([
-      ...foot(0.29), ...curve([0.21, 0.16], [0.085, 0.3], [0.09, 0.62]), ...collar(0.19, 0.63),
-      ...curve([0.1, 0.71], [0.27, 0.86], [0.045, 1.13]), ...ball(1.17, 0.05),
+      ...foot(0.3), ...curve([0.22, 0.16], [0.1, 0.26], [0.105, 0.46]), ...collar(0.205, 0.46),
+      ...curve([0.12, 0.53], [0.37, 0.7], [0.05, 1.0]), ...ball(1.04, 0.062),
     ]);
-    const tilt = 0.7;
+    const tilt = 0.85;
     return {
       solid: (x, y, z) => {
-        const px = x - 0.1;
-        const py = y - 1.0;
-        const cut = box(px * Math.cos(tilt) + py * Math.sin(tilt), -px * Math.sin(tilt) + py * Math.cos(tilt), z, [0.14, 0.018, 0.4], 0.004);
+        const px = x - 0.13;
+        const py = y - 0.85;
+        const cut = box(px * Math.cos(tilt) + py * Math.sin(tilt), -px * Math.sin(tilt) + py * Math.cos(tilt), z, [0.17, 0.032, 0.4], 0.004);
         return Math.max(body(x, y, z), -cut);
       },
-      brass: (_x, y) => (y > 0.622 && y < 0.698) || y > 1.125,
+      brass: (_x, y) => (y > 0.452 && y < 0.528) || y > 0.985,
     };
   },
   q: () => {
     const body = lathe([
-      ...foot(0.32), ...curve([0.24, 0.16], [0.09, 0.36], [0.1, 0.8]), ...collar(0.21, 0.81),
-      ...curve([0.12, 0.88], [0.13, 1.02], [0.235, 1.2]), [0.2, 1.21], ...curve([0.19, 1.17], [0.12, 1.2], [0.06, 1.24]), ...ball(1.28, 0.062),
+      ...foot(0.335), ...curve([0.25, 0.16], [0.11, 0.3], [0.12, 0.62]), ...collar(0.235, 0.62),
+      ...curve([0.14, 0.69], [0.15, 0.84], [0.3, 1.04]), [0.25, 1.05], ...curve([0.22, 0.98], [0.14, 0.98], [0.08, 1.02]), ...ball(1.08, 0.085),
     ]);
+    const sector = Math.PI / 4;
+    /** Distancia al eje de la punta más cercana de la corona, o del hueco si se gira media punta. */
+    const around = (x: number, z: number, shift: number): Point => {
+      const angle = Math.atan2(z, x) + shift;
+      const turned = angle - sector * Math.round(angle / sector);
+      const radius = Math.hypot(x, z);
+      return [radius * Math.cos(turned), radius * Math.sin(turned)];
+    };
+    const pearl = (x: number, y: number, z: number): number => {
+      const [a, b] = around(x, z, 0);
+      return Math.hypot(a - 0.29, y - 1.07, b) - 0.046;
+    };
     return {
       solid: (x, y, z) => {
-        const sector = Math.PI / 4.5;
-        const angle = Math.atan2(z, x) + 0.35;
-        const turned = angle - sector * Math.round(angle / sector);
-        const radius = Math.hypot(x, z);
-        const notch = Math.hypot(radius * Math.cos(turned) - 0.25, y - 1.225, radius * Math.sin(turned)) - 0.062;
-        return Math.max(body(x, y, z), -notch);
+        const [a, b] = around(x, z, sector / 2);
+        const notch = Math.hypot(a - 0.29, y - 1.055, b) - 0.085;
+        return Math.min(Math.max(body(x, y, z), -notch), pearl(x, y, z));
       },
-      brass: (x, y, z) => (y > 0.802 && y < 0.878) || (y > 1.225 && Math.hypot(x, z) < 0.09),
+      brass: (x, y, z) => (y > 0.612 && y < 0.688) || (y > 1.02 && Math.hypot(x, z) < 0.12) || pearl(x, y, z) < 0.008,
     };
   },
   k: () => {
     const body = lathe([
-      ...foot(0.33), ...curve([0.25, 0.16], [0.1, 0.38], [0.115, 0.86]), ...collar(0.225, 0.87),
-      ...curve([0.13, 0.94], [0.15, 1.08], [0.215, 1.22]), [0.215, 1.26], ...curve([0.2, 1.27], [0.14, 1.34], [0, 1.36]),
+      ...foot(0.345), ...curve([0.26, 0.16], [0.12, 0.32], [0.135, 0.66]), ...collar(0.25, 0.66),
+      ...curve([0.155, 0.73], [0.17, 0.88], [0.265, 1.0]), [0.265, 1.05], ...curve([0.24, 1.06], [0.16, 1.13], [0, 1.14]),
     ]);
     return {
       solid: (x, y, z) => Math.min(
         body(x, y, z),
-        box(x, y - 1.45, z, [0.034, 0.13, 0.03], 0.012),
-        box(x, y - 1.475, z, [0.095, 0.034, 0.03], 0.012),
+        box(x, y - 1.27, z, [0.052, 0.17, 0.045], 0.014),
+        box(x, y - 1.3, z, [0.145, 0.05, 0.045], 0.014),
       ),
-      brass: (_x, y) => (y > 0.862 && y < 0.938) || y > 1.355,
+      brass: (_x, y) => (y > 0.652 && y < 0.728) || y > 1.142,
     };
   },
   n: () => {
-    const base = lathe([...foot(0.3), ...curve([0.23, 0.16], [0.2, 0.2], [0.2, 0.24]), ...collar(0.235, 0.24), [0.15, 0.32], [0, 0.32]]);
+    const base = lathe([...foot(0.32), ...curve([0.25, 0.16], [0.22, 0.18], [0.21, 0.2]), ...collar(0.255, 0.2), [0.15, 0.28], [0, 0.32]]);
     // Silueta mirando a la izquierda: pecho, quijada, morro, frente, oreja y crin.
     const head = polygon([
       ...curve([-0.17, 0.27], [-0.2, 0.42], [-0.07, 0.56]), ...curve([-0.05, 0.6], [-0.06, 0.66], [-0.13, 0.64]),
@@ -177,13 +191,14 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
       ...curve([-0.24, 0.9], [-0.16, 0.98], [-0.075, 1.0]), [-0.05, 1.1], [0.015, 1.01],
       ...curve([0.06, 1.0], [0.26, 0.9], [0.23, 0.6]), ...curve([0.22, 0.5], [0.16, 0.42], [0.19, 0.27]),
     ], [-0.45, 0.2], [0.35, 1.2]);
-    const turn = 0.5;
+    // De perfil, que es como se reconoce, y con el morro un poco hacia quien juega.
+    const turn = 0.22;
     const local = (x: number, z: number): Point => [x * Math.cos(turn) - z * Math.sin(turn), x * Math.sin(turn) + z * Math.cos(turn)];
     return {
       solid: (x, y, z) => {
         const [px, pz] = local(x, z);
         const outline = head(px, y);
-        const half = 0.075 + 0.075 * smooth(-0.34, 0.05, px) - 0.05 * smooth(0.75, 1.08, y);
+        const half = 0.09 + 0.085 * smooth(-0.34, 0.05, px) - 0.05 * smooth(0.75, 1.08, y);
         // Bordes muy redondeados: es una cabeza, no una plancha recortada.
         const round = 0.07;
         const a = outline + round;
@@ -198,7 +213,7 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
       },
       brass: (x, y, z) => {
         const [px, pz] = local(x, z);
-        return (y > 0.232 && y < 0.308 && Math.hypot(x, z) > 0.19)
+        return (y > 0.192 && y < 0.268 && Math.hypot(x, z) > 0.19)
           || Math.hypot(px + 0.135, y - 0.83, Math.abs(pz) - 0.105) < 0.036;
       },
     };

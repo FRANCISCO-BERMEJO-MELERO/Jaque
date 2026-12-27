@@ -43,18 +43,18 @@ vec3 fog(vec3 c,vec3 p){float d=length((p.xz-vec2(0.,-1.))*vec2(.86,1.));
 
 const WORLD_IN = `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec3 aCol; layout(location=3) in vec4 aMat;
-uniform mat4 uView,uModel; uniform float uWind;
+uniform mat4 uView,uModel; uniform float uWind,uGrow;
 vec3 swing(vec3 p){float w=aMat.w;return p+w*vec3(sin(uWind*1.3+p.x*.9+p.z*.6),0.,cos(uWind*1.1+p.z*.8))*.055;}
 `;
 
 export const WORLD_VERTEX = `${NOISE}${WORLD_IN}
 out vec3 vPos,vLocal,vNor,vCol; out vec4 vMat;
-void main(){vec4 w=uModel*vec4(aPos,1.);w.xyz=swing(w.xyz);vPos=w.xyz;vLocal=aPos;
-  vNor=mat3(uModel)*aNor;vCol=aCol;vMat=aMat;gl_Position=uView*w;}`;
+void main(){vec4 w=uModel*vec4(aPos,1.);w.xyz=swing(w.xyz);
+  vNor=mat3(uModel)*aNor;w.xyz+=normalize(vNor)*uGrow;vPos=w.xyz;vLocal=aPos;vCol=aCol;vMat=aMat;gl_Position=uView*w;}`;
 
 export const WORLD_FRAGMENT = `${NOISE}${LIGHT}
 in vec3 vPos,vLocal,vNor,vCol; in vec4 vMat; out vec4 outColor;
-uniform vec3 uFig,uFigGrain,uFigGlow,uMetal; uniform vec2 uFigKind; uniform float uFlash;
+uniform vec3 uFig,uFigGrain,uFigGlow,uMetal; uniform vec2 uFigKind; uniform float uFlash; uniform vec4 uInk;
 uniform int uTile; uniform vec3 uTileA,uTileB,uTileC; uniform sampler2D uMarks,uGlyphs; uniform float uTurned; uniform vec3 uHint;
 // Losetas: dos colores, un tercero para vetas o grietas, y ocho materiales.
 vec3 tile(vec2 w,vec2 id,float odd,out float gloss,out vec3 glow){
@@ -72,6 +72,7 @@ vec3 tile(vec2 w,vec2 id,float odd,out float gloss,out vec3 glow){
   return c;}
 float glyph(vec2 f,float index){if(any(lessThan(f,vec2(0.)))||any(greaterThan(f,vec2(1.))))return 0.;return texture(uGlyphs,vec2((index+f.x)/16.,f.y)).r;}
 void main(){
+  if(uInk.a>0.){outColor=uInk;return;}
   vec3 n=normalize(vNor),c=vCol,p=vPos;float gloss=vMat.x,metal=0.;vec3 glow=vCol*vMat.y;int kind=int(vMat.z+.5);
   if(kind==30){
     metal=vCol.r;vec3 q=vLocal*5.;float cloud=noise(q.xy+q.z*.7)+.5*noise(q.zy*2.2+q.x);float g=0.;
@@ -80,7 +81,7 @@ void main(){
     else if(uFigKind.x>.5)g=.7*smoothstep(.4,.0,abs(sin((q.x*.7+q.y+q.z*.5)*1.2+cloud*6.)))+.25*smoothstep(.6,1.3,cloud);
     c=mix(mix(uFig,uFigGrain,g),uMetal,metal);c*=mix(.5,1.,max(vMat.y,smoothstep(0.,.16,vLocal.y)));
     float edge=1.-max(0.,dot(n,normalize(uEye-p)));
-    glow=(1.-metal)*(uFigGlow*(.5+1.5*edge)+(uFigKind.x>2.5?uFigGrain*g*(.7+.3*sin(uTime*2.+cloud*8.)):vec3(0.)))+uHint*(.12+edge*edge*.9);
+    glow=(1.-metal)*(uFigGlow*(.5+1.5*edge)+(uFigKind.x>2.5?uFigGrain*g*(.7+.3*sin(uTime*2.+cloud*8.)):vec3(0.)))+uHint*(.03+edge*edge*.3);
     gloss=mix(uFigKind.y,1.,metal);
   }else if(kind==20){
     vec2 w=p.xz+4.;vec2 id=clamp(floor(w),0.,7.),f=fract(w);float odd=vCol.r;
@@ -95,10 +96,11 @@ void main(){
     float beat=.8+.2*sin(uTime*3.2);vec3 mark=vec3(0.);
     if(t>4.5)mark=vec3(1.6,.08,.05)*(frame+.6)*(.7+.3*sin(uTime*7.));
     else if(t>3.5)mark=vec3(1.7,.25,.12)*frame*beat;
-    else if(t>2.5)mark=vec3(1.5,.95,.2)*(frame+.35);
+    else if(t>2.5)mark=vec3(1.,.48,.03)*(frame*.7+.55);
     else if(t>1.5){mark=vec3(.12,1.05,1.25)*frame*beat;mark+=vec3(.2,1.2,1.4)*smoothstep(.02,-.02,star(f-.5,.11))*.7;}
-    else if(t>.5)mark=vec3(.95,.7,.2)*frame*.55;
-    if(n.y>.5){c*=1.-.45*min(1.,length(mark));glow+=mark*.8;glow+=vec3(1.5,1.1,.45)*m.g*(.4+frame);glow+=vec3(.9,1.,1.1)*m.b*smoothstep(.05,.03,abs(e-.05));}
+    else if(t>.5)mark=vec3(1.,.66,.1)*(frame*.75+.3);
+    // Tiñe la loseta además de brillar: a pleno sol, el brillo solo no se nota sobre una casilla clara.
+    if(n.y>.5){float k=min(1.,length(mark));c=mix(c,mark*.55,.8*k);glow+=mark*.45;glow+=vec3(1.5,1.1,.45)*m.g*(.4+frame);glow+=vec3(.9,1.,1.1)*m.b*smoothstep(.05,.03,abs(e-.05));}
   }else{
     float broad=fbm(p.xz*1.1+p.y*.8),fine=noise(vec2(p.x*7.+p.y*9.,p.z*7.-p.y*5.));
     c*=.78+.34*broad+.14*fine;

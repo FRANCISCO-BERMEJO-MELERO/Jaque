@@ -17,16 +17,16 @@ interface Shot { readonly yaw: number; readonly pitch: number; readonly zoom: nu
 interface Tween { readonly start: number; readonly ms: number; readonly real: boolean; readonly run: (t: number) => void; readonly done: () => void }
 export interface PlayOptions { readonly playable: boolean; readonly dropped?: boolean; /** Sin planos de cine, aunque estén activados. */ readonly plain?: boolean }
 
-const PITCH = { seat: 0.78, top: 1.42, close: 0.52 } as const;
+const PITCH = { seat: 0.9, top: 1.42, close: 0.52 } as const;
 
 /** Qué se marca en cada casilla; los números los entiende el shader. */
 const MARK = { last: 1, target: 2, selected: 3, capture: 4, check: 5 } as const;
-const GOLD: Vec = [1.5, 0.9, 0.2];
+const GOLD: Vec = [1, 0.36, 0.01];
 
 const columnOf = (square: Square): number => (square & 7) - 3.5;
 const depthOf = (square: Square): number => 3.5 - (square >> 3);
 const cellOf = (square: Square): number => (7 - (square >> 3)) * 8 + (square & 7);
-const heading = (color: Color): number => (color === 'w' ? -1.2 : 0);
+const heading = (color: Color): number => (color === 'w' ? 0 : Math.PI);
 export const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** El tablero jugable: figuras, señales, toques y animaciones. */
@@ -621,11 +621,13 @@ export class Stage {
 
   /** La figura propia que se ve bajo el puntero, aunque asome sobre la casilla de detrás. */
   #figureUnder(event: PointerEvent): Square | null {
+    // Desde arriba cada figura se dibuja dentro de su casilla.
+    if (this.#top) return this.#squareUnder(event);
     const { from, to } = this.renderer.ray(event.clientX, event.clientY);
     let found: { square: Square; far: number } | null = null;
     for (const [square, { color, kind, place }] of this.#units) {
       if (!this.#playable || color !== this.#position!.turn) continue;
-      const tall = { p: 0.8, r: 0.95, n: 1.1, b: 1.2, q: 1.3, k: 1.55 }[kind] ?? 1;
+      const tall = { p: 0.75, r: 0.88, n: 1.1, b: 1.1, q: 1.15, k: 1.44 }[kind] ?? 1;
       for (let y = 0.1; y < tall; y += 0.12) {
         const k = (y - from[1]) / to[1];
         const [x, , z] = add(from, to, k);

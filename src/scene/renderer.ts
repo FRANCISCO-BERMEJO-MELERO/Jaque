@@ -24,6 +24,8 @@ export interface Solid {
 
 const FOV = Math.tan((15 * Math.PI) / 180);
 const SHADOW = 2048;
+/** Contorno de cada bando: el contrario a su tono, para que se recorte sobre cualquier loseta. */
+const INK: Readonly<Record<'w' | 'b', Vec>> = { w: [0.02, 0.016, 0.022], b: [0.74, 0.7, 0.62] };
 
 /** Dibuja el escenario, el tablero y las figuras. No sabe nada de ajedrez. */
 export class Renderer {
@@ -321,9 +323,9 @@ export class Renderer {
     // La distancia justa para que quepa el tablero con sus figuras, sea cual sea la pantalla.
     // Se calcula como si se mirara desde las blancas: vale igual para cualquier giro.
     const [wide, middle] = aspect > 1 ? [5.3, 0.05] : [4.35, -0.4];
-    const above = smooth(0.8, 1.4, this.pitch);
+    const above = smooth(0.6, 1.4, this.pitch);
     let far = 5;
-    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-9, -5.6, above), 6.2] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.9 : 0]) {
+    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-6.4, -5, above), lerp(5.6, 5.2, above)] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.4 : 0]) {
       const depth = -s * y - c * (z - middle);
       far = Math.max(far, Math.abs(x) / (FOV * aspect * 0.985) - depth, Math.abs(c * y - s * (z - middle)) / (FOV * 0.97) - depth);
     }
@@ -346,6 +348,18 @@ export class Renderer {
     const right = cross(this.#forward, this.#up);
     const up = this.#up;
     return { from: this.#eye, to: add(add(this.#forward, right, x * FOV * (box.width / box.height)), up, y * FOV) };
+  }
+
+  /** Desde arriba todas serían círculos: se recuestan hacia el fondo para enseñar el perfil dentro de su casilla. */
+  #stand(place: Pose): Mat {
+    const lean = 0.95 * smooth(1.1, 1.4, this.pitch);
+    if (lean === 0) return pose(place);
+    const slide = 0.4 * Math.sin(lean);
+    const base = pose({
+      x: (place.x ?? 0) + slide * Math.sin(this.yaw), y: (place.y ?? 0) + 0.3 * Math.sin(lean), z: (place.z ?? 0) + slide * Math.cos(this.yaw),
+      ry: this.yaw, rx: -lean, s: lerp(1, 0.75, lean),
+    });
+    return multiply(base, multiply(pose({ ry: -this.yaw }), pose({ ...place, x: 0, y: 0, z: 0 })));
   }
 
   // Fotograma
@@ -382,10 +396,27 @@ export class Renderer {
           gl.uniform3fv(program.at('uHint'), hint ?? [0, 0, 0]);
           gl.uniform1f(program.at('uFlash'), flash ?? 0);
         }
-        gl.uniformMatrix4fv(program.at('uModel'), false, pose(place));
+        gl.uniformMatrix4fv(program.at('uModel'), false, chunk ? this.#stand(place) : pose(place));
         this.#paint(chunk ? this.#solids.get(kind)! : this.#chunk);
       }
       if (shaded) gl.uniform1f(program.at('uFlash'), 0);
+    };
+
+    /** Un casco algo más grande del que solo se ve la cara de atrás: asoma como un contorno. */
+    const drawInk = (): void => {
+      const at = (name: string): WebGLUniformLocation | null => this.#world.at(name);
+      const pixel = (2 * FOV * Math.hypot(...this.#eye)) / Math.max(1, this.canvas.clientHeight);
+      gl.uniform1f(at('uGrow'), clamp(pixel * 1.5, 0.008, 0.032));
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.FRONT);
+      for (const { kind, color, place, hint } of solids) {
+        gl.uniform4f(at('uInk'), ...(hint ?? INK[color]), 1);
+        gl.uniformMatrix4fv(at('uModel'), false, this.#stand(place));
+        this.#paint(this.#solids.get(kind)!);
+      }
+      gl.disable(gl.CULL_FACE);
+      gl.uniform1f(at('uGrow'), 0);
+      gl.uniform4f(at('uInk'), 0, 0, 0, 0);
     };
 
     // Sombras: las del escenario se guardan y solo se repiten las de lo que se mueve.
@@ -439,6 +470,7 @@ export class Renderer {
     gl.uniformMatrix4fv(this.#world.at('uModel'), false, pose({}));
     this.#paint(this.#board);
     drawSolids(this.#world, true);
+    drawInk();
 
     if (this.#sea && this.#arena.liquid) {
       const { kind, shallow, deep, foam } = this.#arena.liquid;

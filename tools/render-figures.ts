@@ -10,13 +10,13 @@ import type { Vec } from './sculptures.ts';
 
 // Encuadre: tiene que coincidir con .figure en styles.css.
 const SCALE = 160;
-const LEFT = -0.6;
-const TOP = 1.3;
+const LEFT = -0.75;
+const TOP = 1.45;
 const WIDTH = 240;
 const HEIGHT = 288;
 const SAMPLES = 3;
 
-const ELEVATION = (50 * Math.PI) / 180;
+const ELEVATION = (20 * Math.PI) / 180;
 const VIEW: Vec = [0, -Math.sin(ELEVATION), -Math.cos(ELEVATION)];
 const UP: Vec = [0, Math.cos(ELEVATION), -Math.sin(ELEVATION)];
 
@@ -30,7 +30,7 @@ const LIGHT = unit([-0.55, 1, 0.42]);
 // Luz y materiales
 
 const PORCELAIN = { color: [0.83, 0.8, 0.74], gloss: 0.55 } as const;
-const COBALT = { color: [0.006, 0.013, 0.05], gloss: 1 } as const;
+const COBALT = { color: [0.035, 0.06, 0.17], gloss: 1.3 } as const;
 const BRASS = { color: [0.86, 0.52, 0.16], gloss: 1 } as const;
 
 /** Lo que se refleja: el cielo del patio, el suelo cálido y un ventanal a la izquierda. */

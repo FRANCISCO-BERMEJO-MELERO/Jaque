@@ -105,11 +105,12 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 ### El tablero
 
+- Las figuras se tienen que reconocer de un vistazo, también en el móvil: remates exagerados, contorno contrario a su color y una cámara que no deje que una fila tape a otra.
 - Se juega tocando origen y destino, o arrastrando.
 - Al coronar se pregunta la pieza.
 - Se marcan la última jugada, el jaque y las casillas de destino.
 - Se ven las piezas capturadas y la lista de jugadas en notación española.
-- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba.
+- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba, con las figuras recostadas para que se vea su perfil.
 - Entre dos: nombres, tablas de mutuo acuerdo, marcador de la sesión y revancha con los colores cambiados.
 - La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
