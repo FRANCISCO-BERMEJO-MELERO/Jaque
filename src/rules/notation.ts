@@ -32,11 +32,13 @@ export function toSan(position: Position, move: Move, language: NotationLanguage
   return text + (legalMoves(next).length === 0 ? '#' : '+');
 }
 
+/** Jugadas legales de un solo tipo de pieza: calcular las de todas cuesta varias veces más. */
+const movesOf = (position: Position, type: string): Move[] =>
+  position.board.flatMap((piece, square) => (piece?.type === type ? legalMoves(position, square) : []));
+
 /** Columna, fila o casilla de origen cuando otra pieza igual puede ir al mismo sitio. */
 function disambiguation(position: Position, move: Move, type: PieceType): string {
-  const rivals = legalMoves(position).filter(
-    (other) => other.to === move.to && other.from !== move.from && position.board[other.from]?.type === type,
-  );
+  const rivals = movesOf(position, type).filter((other) => other.to === move.to && other.from !== move.from);
   if (rivals.length === 0) return '';
   const origin = squareName(move.from);
   if (rivals.every((other) => fileOf(other.from) !== fileOf(move.from))) return origin.charAt(0);
@@ -47,11 +49,10 @@ function disambiguation(position: Position, move: Move, type: PieceType): string
 /** Lee una jugada en notación inglesa, la de los archivos PGN. */
 export function parseSan(position: Position, san: string): Move {
   const clean = san.trim().replace(/[+#?!]+$/, '').replace(/0/g, 'O');
-  const moves = legalMoves(position);
 
   let matches: Move[];
   if (clean === 'O-O' || clean === 'O-O-O') {
-    matches = moves.filter(
+    matches = movesOf(position, 'k').filter(
       (move) => isCastling(position, move) && (move.to > move.from) === (clean === 'O-O'),
     );
   } else {
@@ -59,10 +60,9 @@ export function parseSan(position: Position, san: string): Move {
     if (!parts) throw new Error(`Jugada mal escrita: «${san}»`);
     const [, letter = '', file = '', rank = '', target = '', promotion] = parts;
     const type = letter ? letter.toLowerCase() : 'p';
-    matches = moves.filter((move) => {
+    matches = movesOf(position, type).filter((move) => {
       const origin = squareName(move.from);
-      return position.board[move.from]?.type === type
-        && move.to === parseSquare(target)
+      return move.to === parseSquare(target)
         && !isCastling(position, move)
         && (!file || origin.startsWith(file))
         && (!rank || origin.endsWith(rank))

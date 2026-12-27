@@ -52,6 +52,16 @@ test('triple repetición, y deshacer la retira', () => {
   assert.equal(game.status.kind, 'playing');
 });
 
+test('la notación se corrige al deshacer y jugar otra cosa', () => {
+  const game = playAll(new Game(), 'e4 e5 Nf3');
+  assert.deepEqual(game.notation('es'), ['e4', 'e5', 'Cf3']);
+  game.undo();
+  game.undo();
+  playAll(game, 'c5 Bc4 Nc6');
+  assert.deepEqual(game.notation('es'), ['e4', 'c5', 'Ac4', 'Cc6']);
+  assert.deepEqual(game.notation('en'), ['e4', 'c5', 'Bc4', 'Nc6']);
+});
+
 test('una captura al paso imposible no impide la repetición', () => {
   // Tras e4 ningún peón negro puede capturar, así que la posición cuenta desde el principio.
   const game = playAll(new Game(), 'e4 Nf6 Nf3 Ng8 Ng1 Nf6 Nf3 Ng8 Ng1');
