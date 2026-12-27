@@ -2,8 +2,12 @@
 
 ## Empezar una partida
 
+El menú es el propio tablero: cada opción es una figura, y se elige tocándola a ella o a su tarjeta.
+
+![El menú, en el patio andaluz](capturas/menu.jpg)
+
 - **Dos jugadores.** Os turnáis en el mismo dispositivo. Los nombres son opcionales y se recuerdan.
-- **Contra la máquina.** Eliges uno de los cinco niveles y tu color, o que salga al azar.
+- **Contra la máquina.** Eliges rival entre cinco figuras, del peón (el más flojo) a la dama, y tu color, o que salga al azar.
 - **Continuar.** Aparece en el menú cuando la última partida quedó a medias.
 
 ## Mover
@@ -75,7 +79,7 @@ Los libres son Ruinas de la selva, Islas del cielo, Fondo del mar, Oasis del far
 
 ## En el móvil
 
-![Partida en un tamaño de móvil](capturas/movil.jpg)
+![Elegir rival en un tamaño de móvil](capturas/movil.jpg)
 
 Por wifi, sin HTTPS, se puede jugar y guardar, pero no usarla sin conexión: el navegador solo lo permite con una dirección segura.
 

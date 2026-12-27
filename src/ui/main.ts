@@ -11,6 +11,7 @@ import { TILES } from '../scene/arenas.ts';
 import type { ArenaName } from '../scene/arenas.ts';
 import { Renderer } from '../scene/renderer.ts';
 import { Stage, calm } from '../scene/stage.ts';
+import type { Spot } from '../scene/stage.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
 import { PIECE_NAMES, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
@@ -26,6 +27,7 @@ const find = <T extends HTMLElement>(id: string): T => document.getElementById(i
 const label = (id: string, text: string): void => { find(id).querySelector('span')!.textContent = text; };
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 const escape = (text: string): string => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1);
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 const engine = new Stockfish(() => new Worker(`${BASE}stockfish/stockfish-19-lite-single.js`));
@@ -154,7 +156,7 @@ async function finish(result: Result, mover: Color): Promise<void> {
   const { names } = saved;
   const score = saved.mode === 'duo' ? `<p class="score">${[names.w, names.b].map((name) => `<span>${escape(name)} <b>${tally[name] ?? 0}</b></span>`).join('')}</p>` : '';
   const winners: Color[] = result.winner ? [result.winner] : ['w', 'b'];
-  const answer = await ask(`<div class="podium">${winners.map((color) => squareHtml('k', color)).join('')}</div><h2>${escape(title)}</h2><p>${detail[0]!.toUpperCase()}${detail.slice(1)}, en ${plural(Math.ceil(game.moves.length / 2), 'jugada', 'jugadas')}.</p>${score}`,
+  const answer = await ask(`<div class="podium">${winners.map((color) => squareHtml('k', color)).join('')}</div><h2>${escape(title)}</h2><p>${capital(detail)}, en ${plural(Math.ceil(game.moves.length / 2), 'jugada', 'jugadas')}.</p>${score}`,
     { rematch: 'Revancha', review: 'Repetir la partida', menu: 'Menú' }, 'ending');
   if (mine !== turn || !saved) return;
   if (answer === 'rematch') {
@@ -361,7 +363,7 @@ async function choose(moves: readonly Move[], dropped: boolean): Promise<void> {
     const color = game.position.turn;
     const mine = turn;
     const answer = await ask('<h2>¿Qué figura pones?</h2>', Object.fromEntries((['q', 'r', 'b', 'n'] as const).map((type) =>
-      [type, `${figureHtml(type, color)}<span>${PIECE_NAMES[type][0]!.toUpperCase()}${PIECE_NAMES[type].slice(1)}</span>`])), 'promotion');
+      [type, `${figureHtml(type, color)}<span>${capital(PIECE_NAMES[type])}</span>`])), 'promotion');
     if (mine !== turn) return;
     move = moves.find(({ promotion }) => promotion === answer);
   }
@@ -398,7 +400,8 @@ function home(): void {
   stage.active = false;
   show('menu');
   void offerResume();
-  void attract();
+  showArena(settings.arena);
+  gather();
 }
 
 async function offerResume(): Promise<void> {
@@ -413,7 +416,7 @@ async function offerResume(): Promise<void> {
   } catch { /* Sin partidas guardadas no hay nada que ofrecer. */ }
 }
 
-/** Detrás del menú se juega sola la apertura del escenario. */
+/** Muestra de lo que se personaliza: se juega sola la apertura del escenario. */
 async function attract(from = new Game(), text?: string, circling = true): Promise<void> {
   const mine = ++turn;
   const { opening } = SCENES[settings.arena];
@@ -443,25 +446,70 @@ for (const part of ['move', 'capture', 'camera'] as const) {
   DEMOS[part] = () => void attract(new Game('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5'), 'Bxf7+ Kxf7 Nxe5+ Nxe5 d4 Nxe4 Nxe4 Bxd4 Qxd4', false);
 }
 
+// Menús sobre el tablero: cada opción es una figura y su rótulo la sigue.
+
+const upright = (): boolean => innerWidth < innerHeight;
+
+/** Reparto de las pantallas que se eligen en el tablero; de pie, en el móvil, el menú va en columna. */
+function gather(drop = true): void {
+  if (screen === 'menu') {
+    const tall = upright();
+    const spots = tall ? [[-2.5, -3.5], [-1.5, -3.5], [-1.5, -1.5], [-1.5, 0.5], [-1.5, 2.5]] : [[-3.5, 0.5], [-2.5, -0.5], [-0.5, 0.5], [1.5, 0.5], [3.5, 0.5]];
+    const cast = [['k', 'w'], ['k', 'b'], ['n', 'w'], ['r', 'b'], ['b', 'w']] as const;
+    stage.gather(cast.map(([kind, color], i) => ({ kind, color, x: spots[i]![0]!, z: spots[i]![1]! })),
+      tall ? { pitch: 0.72, width: 4.7, height: 8.6, x: -0.7, z: -0.6 } : { pitch: 0.5, width: 9.8, height: 5.2, x: 0, z: 0.1 }, drop);
+  } else if (screen === 'duo') {
+    stage.gather([{ kind: 'k', color: 'w', x: -1.5, z: 0.5 }, { kind: 'k', color: 'b', x: 0.5, z: 0.5 }],
+      { pitch: 0.46, width: 4.3, height: 4.4, x: -0.5, z: upright() ? 1.5 : 0.9 }, drop);
+  } else if (screen === 'rival') {
+    const form = find('drawer').querySelector('form')!;
+    const data = new FormData(form);
+    const color: Color = data.get('color') === 'b' ? 'w' : 'b';
+    stage.gather(levels.map((level, i) => ({ kind: LEVEL_PIECES[level], color, x: i - 2.5, z: i % 2 ? -0.5 : 0.5 })),
+      { pitch: 0.5, width: 5.7, height: 5, x: -0.5, z: 1 }, drop);
+    stage.choose(Number(data.get('level')) - 1);
+  }
+}
+
+function follow(spots: readonly Spot[]): void {
+  for (const element of document.querySelectorAll<HTMLElement>(`${screen === 'menu' ? '#menu' : '#drawer'} [data-cast]`)) {
+    const group = element.dataset.cast!.split(' ').map((i) => spots[Number(i)]!);
+    const x = group.reduce((sum, spot) => sum + spot.x, 0) / group.length;
+    const [first, last] = [group[0]!, group.at(-1)!];
+    element.style.cssText = `--x:${x.toFixed(1)}px;--y:${first.y.toFixed(1)}px;--cell:${first.cell.toFixed(1)}px;--right:${(last.x + last.cell / 2).toFixed(1)}px;--group:${group.length}`;
+  }
+}
+
 function setupDuo(): void {
   show('duo');
-  drawer('Dos jugadores', `<form data-start="duo">
-    <p>Os turnáis en este mismo dispositivo. La cámara cruza el tablero en cada jugada; toca la pantalla para saltártelo.</p>
-    <label class="player">${squareHtml('k', 'w')}<span>Con blancas</span><input name="white" maxlength="20" autocomplete="off" placeholder="Blancas" value="${escape(settings.white)}" /></label>
-    <label class="player">${squareHtml('k', 'b')}<span>Con negras</span><input name="black" maxlength="20" autocomplete="off" placeholder="Negras" value="${escape(settings.black)}" /></label>
+  const card = (cast: number, name: string, title: string, value: string): string =>
+    `<label class="stand" data-cast="${cast}"><small>${title}</small><input name="${name}" maxlength="20" autocomplete="off" placeholder="Nombre" value="${escape(value)}" /></label>`;
+  drawer('Dos jugadores', `<form data-start="duo">${card(0, 'white', 'Con blancas', settings.white)}${card(1, 'black', 'Con negras', settings.black)}
+    <div class="sheet"><p>Os turnáis en este dispositivo. La cámara cruza el tablero en cada jugada; toca la pantalla para saltártelo.</p>
     <button type="button" data-go="swap">${iconHtml('swap')}<span>Cambiar los colores</span></button>
-    <button class="primary">Empezar</button></form>`);
+    <button class="primary">Empezar</button></div></form>`);
+  gather();
 }
+
+const levels = [1, 2, 3, 4, 5] as const satisfies readonly Level[];
 
 function setupRival(): void {
   show('rival');
-  const levels = (Object.keys(LEVELS) as unknown as Level[]).map((level) =>
-    `<label class="choice"><input type="radio" name="level" value="${level}" ${Number(level) === settings.level ? 'checked' : ''} />${squareHtml(LEVEL_PIECES[level], level % 2 ? 'w' : 'b')}<span><b>${LEVELS[level].name}</b><small>${LEVELS[level].description}</small></span></label>`).join('');
-  drawer('Contra la máquina', `<form data-start="rival">
-    <fieldset><legend>Nivel</legend><div class="list">${levels}</div></fieldset>
-    <fieldset><legend>Juegas con</legend><div class="thirds">${[['w', 'Blancas', squareHtml('k', 'w')], ['b', 'Negras', squareHtml('k', 'b')], ['random', 'Al azar', `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`]].map(([value, name, picture], i) =>
-      `<label class="choice"><input type="radio" name="color" value="${value}" ${i === 0 ? 'checked' : ''} />${picture}<b>${name}</b></label>`).join('')}</div></fieldset>
-    <button class="primary">Empezar</button></form>`);
+  const colors = [['w', 'Blancas', squareHtml('k', 'w')], ['b', 'Negras', squareHtml('k', 'b')], ['random', 'Al azar', `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`]] as const;
+  drawer('Elige rival', `<form data-start="rival">
+    <fieldset class="line"><legend class="unseen">Nivel</legend>${levels.map((level, i) =>
+      `<label class="stand" data-cast="${i}"><input type="radio" name="level" value="${level}" ${level === settings.level ? 'checked' : ''} /><b>${LEVELS[level].name}</b></label>`).join('')}</fieldset>
+    <div class="sheet"><p id="foe" aria-live="polite"></p>
+    <fieldset class="colors"><legend>Juegas con</legend>${colors.map(([value, name, picture], i) =>
+      `<label class="choice"><input type="radio" name="color" value="${value}" ${i === 0 ? 'checked' : ''} />${picture}<b>${name}</b></label>`).join('')}</fieldset>
+    <button class="primary">Empezar</button></div></form>`);
+  describeFoe();
+  gather();
+}
+
+function describeFoe(): void {
+  const level = Number(find('drawer').querySelector<HTMLInputElement>('[name="level"]:checked')!.value) as Level;
+  find('foe').innerHTML = `<b>${LEVELS[level].name}</b><small>${LEVELS[level].description}</small>`;
 }
 
 /** Con qué color se lee el resultado: entre dos no gana ni pierde «quien juega». */
@@ -469,6 +517,15 @@ function outcome({ result, mode, color }: SavedGame): string {
   if (!result) return 'pending';
   if (mode === 'duo' || !result.winner) return '';
   return result.winner === color ? 'won' : 'lost';
+}
+
+/** Las tres primeras jugadas, que es como se reconoce una partida en una planilla. */
+function opening({ moves, startFen }: SavedGame): string {
+  try {
+    return Game.replay(moves.slice(0, 6), startFen).notation('es').map((text, i) => (i % 2 ? text : `${i / 2 + 1}. ${text}`)).join(' ') + (moves.length > 6 ? '…' : '');
+  } catch {
+    return '';
+  }
 }
 
 async function showGames(): Promise<void> {
@@ -485,15 +542,18 @@ async function showGames(): Promise<void> {
   const date = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   drawer('Mis partidas', games.length === 0 ? '<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>'
     : `<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
-        ${squareHtml(one.level ? LEVEL_PIECES[one.level] : 'k', one.mode === 'rival' ? opposite(one.color) : 'w')}
-        <b>${escape(one.names.w)} contra ${escape(one.names.b)}</b>
-        <span class="${outcome(one)}">${one.result ? (({ title, detail }) => `${escape(title)} ${detail}`)(describeResult(one.result, one.names)) : 'A medias'}</span>
-        <small>${date.format(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
+        <span class="score ${outcome(one)}">${one.result ? (one.result.winner ? { w: '1-0', b: '0-1' }[one.result.winner] : '½-½') : 'Seguir'}</span>
+        <span class="names"><small>Blancas</small><b>${escape(one.names.w)}</b><small>Negras</small><b>${escape(one.names.b)}</b></span>
+        <span class="line">${opening(one)}</span>
+        <small>${one.result ? `${capital(describeResult(one.result, one.names).detail)}. ` : ''}${date.format(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
         <button type="button" data-delete="${one.id}" aria-label="Borrar la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">${iconHtml('trash')}</button></li>`).join('')}</ul>`);
 }
 
 function showSettings(): void {
-  if (screen !== 'settings') show('settings');
+  if (screen !== 'settings') {
+    show('settings');
+    if (!saved) void attract();
+  }
   drawer('Personalización', '<div class="tabs" role="tablist"></div><div class="options" role="tabpanel"></div>');
   renderOptions();
 }
@@ -511,12 +571,7 @@ function back(): void {
     refresh();
     return;
   }
-  // Una muestra deja el tablero a medias: el menú empieza otra vez.
-  if (screen === 'settings') home();
-  else {
-    show('menu');
-    void offerResume();
-  }
+  home();
 }
 
 async function openSaved(id: string): Promise<void> {
@@ -582,7 +637,17 @@ function listen(): void {
   document.addEventListener('change', (event) => {
     const target = event.target as HTMLInputElement;
     if (target.matches('[data-follow]')) remember({ follow: target.checked });
+    else if (target.name === 'level') {
+      stage.choose(Number(target.value) - 1);
+      describeFoe();
+    } else if (target.name === 'color') gather(false);
   });
+  // En el menú, la figura de la opción que se señala da un salto.
+  for (const event of ['pointerover', 'focusin'] as const) document.addEventListener(event, ({ target }) => {
+    const card = screen === 'menu' ? (target as HTMLElement).closest?.<HTMLElement>('.stand') : null;
+    if (card) stage.choose(Number(card.dataset.cast!.split(' ')[0]));
+  });
+  addEventListener('resize', () => { if (screen === 'menu' || screen === 'duo' || screen === 'rival') gather(false); });
   document.addEventListener('submit', (event) => {
     const form = event.target as HTMLFormElement;
     const kind = form.dataset.start;
@@ -623,6 +688,7 @@ try {
   const response = await fetch(`${BASE}figures.bin`);
   if (!response.ok) throw new Error('no se han podido cargar las figuras');
   stage = new Stage(new Renderer(find<HTMLCanvasElement>('board'), await response.arrayBuffer()), (moves, dropped) => void choose(moves, dropped), announce);
+  stage.onCast = follow;
   listen();
   home();
   find('loading').remove();

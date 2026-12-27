@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#12151f" />
+    <meta name="theme-color" content="#f3ead6" />
     <title>Jaque</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.png" />
@@ -36,11 +36,11 @@
 
     <nav id="menu" aria-label="Menú">
       <h1>Jaque</h1>
-      <button type="button" id="resume" data-go="resume" hidden><span class="square"><span class="figure wq"></span></span><span><b>Continuar</b><small></small></span></button>
-      <button type="button" data-go="duo"><span class="square light"><span class="figure bk"></span></span><span><b>Dos jugadores</b><small>En este mismo dispositivo</small></span></button>
-      <button type="button" data-go="rival"><span class="square"><span class="figure wn"></span></span><span><b>Contra la máquina</b><small>Cinco niveles</small></span></button>
-      <button type="button" data-go="games"><span class="square light"><span class="figure br"></span></span><span><b>Mis partidas</b><small>Retomarlas o verlas otra vez</small></span></button>
-      <button type="button" data-go="settings"><span class="square"><span class="figure wb"></span></span><span><b>Personalización</b><small>Escenarios, tablero y efectos</small></span></button>
+      <button type="button" id="resume" data-go="resume" hidden><b>Continuar</b><small></small></button>
+      <button type="button" class="stand" data-cast="0 1" data-go="duo"><b>Dos jugadores</b><small>En este mismo dispositivo</small></button>
+      <button type="button" class="stand" data-cast="2" data-go="rival"><b>Contra la máquina</b><small>Cinco niveles</small></button>
+      <button type="button" class="stand" data-cast="3" data-go="games"><b>Mis partidas</b><small>Retomarlas o repetirlas</small></button>
+      <button type="button" class="stand" data-cast="4" data-go="settings"><b>Personalización</b><small>Escenarios y efectos</small></button>
     </nav>
 
     <main id="play">

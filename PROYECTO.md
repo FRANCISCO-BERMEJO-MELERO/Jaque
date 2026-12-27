@@ -105,7 +105,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 ### El tablero
 
-- Las figuras se tienen que reconocer de un vistazo, también en el móvil: remates exagerados, contorno contrario a su color y una cámara que no deje que una fila tape a otra.
+- Las figuras se tienen que reconocer de un vistazo, también en el móvil: remates exagerados, contorno contrario a su color y una cámara que no deje que una fila tape a otra. En la posición inicial, el rey y la dama se ven enteros.
 - Se juega tocando origen y destino, o arrastrando.
 - Al coronar se pregunta la pieza.
 - Se marcan la última jugada, el jaque y las casillas de destino.
@@ -115,6 +115,11 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
 - Si el rival está pensando y se deshace o se sale de la partida, su búsqueda se cancela.
+
+### Los menús
+
+- No llevan tarjetas ni paneles genéricos: se elige sobre el tablero, con figuras.
+- Lo que hay que leer va en papel, como en un torneo: planillas, tarjetas de mesa y rotulador.
 
 ### Las partidas
 

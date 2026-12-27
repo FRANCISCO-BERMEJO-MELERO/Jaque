@@ -320,15 +320,7 @@ export class Renderer {
   #aim(): void {
     const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
     const [s, c] = [Math.sin(this.pitch), Math.cos(this.pitch)];
-    // La distancia justa para que quepa el tablero con sus figuras, sea cual sea la pantalla.
-    // Se calcula como si se mirara desde las blancas: vale igual para cualquier giro.
-    const [wide, middle] = aspect > 1 ? [5.3, 0.05] : [4.35, -0.4];
-    const above = smooth(0.6, 1.4, this.pitch);
-    let far = 5;
-    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-6.4, -5, above), lerp(5.6, 5.2, above)] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.4 : 0]) {
-      const depth = -s * y - c * (z - middle);
-      far = Math.max(far, Math.abs(x) / (FOV * aspect * 0.985) - depth, Math.abs(c * y - s * (z - middle)) / (FOV * 0.97) - depth);
-    }
+    const { far, middle } = this.#reach(this.pitch, aspect);
     const back: Vec = [Math.sin(this.yaw), 0, Math.cos(this.yaw)];
     const forward: Vec = [-c * back[0], -s, -c * back[2]];
     const up: Vec = [-s * back[0], c, -s * back[2]];
@@ -338,6 +330,34 @@ export class Renderer {
     this.#up = up;
     this.#eye = add(add(target, forward, -far * this.zoom), jolt);
     this.#matrix = multiply(perspective(FOV, aspect, 2, 140), view(this.#eye, forward, up));
+  }
+
+  #reach(pitch: number, aspect: number): { readonly far: number; readonly middle: number } {
+    const [s, c] = [Math.sin(pitch), Math.cos(pitch)];
+    // La distancia justa para que quepa el tablero con sus figuras, sea cual sea la pantalla.
+    // Se calcula como si se mirara desde las blancas: vale igual para cualquier giro.
+    const [wide, middle] = aspect > 1 ? [5.3, 0.05] : [4.35, -0.4];
+    const above = smooth(0.6, 1.4, pitch);
+    let far = 5;
+    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-6.4, -5, above), lerp(5.6, 5.2, above)] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.4 : 0]) {
+      const depth = -s * y - c * (z - middle);
+      far = Math.max(far, Math.abs(x) / (FOV * aspect * 0.985) - depth, Math.abs(c * y - s * (z - middle)) / (FOV * 0.97) - depth);
+    }
+    return { far, middle };
+  }
+
+  /** Cuánto hay que acercarse para que a lo ancho y a lo alto quepan esas medidas, en casillas. */
+  zoomFor(pitch: number, width: number, height: number): number {
+    const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+    return Math.max(width / aspect, height) / (2 * FOV) / this.#reach(pitch, aspect).far;
+  }
+
+  /** Dónde cae en la pantalla un punto del escenario. */
+  project([x, y, z]: Vec): readonly [x: number, y: number] {
+    const m = this.#matrix;
+    const at = (row: number): number => m[row]! * x + m[row + 4]! * y + m[row + 8]! * z + m[row + 12]!;
+    const w = at(3);
+    return [(at(0) / w + 1) / 2 * this.canvas.clientWidth, (1 - at(1) / w) / 2 * this.canvas.clientHeight];
   }
 
   /** Rayo que sale de la cámara y pasa por un punto de la pantalla. */
@@ -350,13 +370,16 @@ export class Renderer {
     return { from: this.#eye, to: add(add(this.#forward, right, x * FOV * (box.width / box.height)), up, y * FOV) };
   }
 
-  /** Desde arriba todas serían círculos: se recuestan hacia el fondo para enseñar el perfil dentro de su casilla. */
+  /**
+   * Cuanto más alta la cámara, más se recuestan hacia el fondo, para enseñar el perfil sin salirse de su casilla:
+   * un poco desde el asiento y del todo desde arriba, donde de pie serían círculos.
+   */
   #stand(place: Pose): Mat {
-    const lean = 0.95 * smooth(1.1, 1.4, this.pitch);
+    const lean = 0.38 * smooth(0.6, 1, this.pitch) + 0.57 * smooth(1.1, 1.4, this.pitch);
     if (lean === 0) return pose(place);
     const slide = 0.4 * Math.sin(lean);
     const base = pose({
-      x: (place.x ?? 0) + slide * Math.sin(this.yaw), y: (place.y ?? 0) + 0.3 * Math.sin(lean), z: (place.z ?? 0) + slide * Math.cos(this.yaw),
+      x: (place.x ?? 0) + slide * Math.sin(this.yaw), y: (place.y ?? 0) + 0.3 * lean * Math.sin(lean), z: (place.z ?? 0) + slide * Math.cos(this.yaw),
       ry: this.yaw, rx: -lean, s: lerp(1, 0.75, lean),
     });
     return multiply(base, multiply(pose({ ry: -this.yaw }), pose({ ...place, x: 0, y: 0, z: 0 })));

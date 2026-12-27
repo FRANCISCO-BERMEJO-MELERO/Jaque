@@ -33,7 +33,7 @@ Conviene saber:
 
 - **Nada alto pegado al tablero.** Se mira desde los dos lados, así que lo que no molesta a las blancas puede tapar a las negras.
 - Solo iluminan las ocho llamas más cercanas al tablero.
-- Falta una miniatura: una captura de 600 × 375 del plano del menú en `thumbs/`, con el nombre de la clave (`selva.jpg`).
+- Falta una miniatura: una captura de 600 × 375 de la muestra de «Personalización», sin el panel, en `thumbs/`, con el nombre de la clave (`selva.jpg`).
 - Si dos escenarios encajan con la partida, gana la última apertura reconocida.
 
 Para terminar, hay que verlo desde los dos lados y desde arriba, con las tres luces y en tamaño de móvil.
@@ -59,7 +59,7 @@ Un dibujo nuevo se programa en `shaders.ts`, donde se compara `uTile`. Las casil
 
 `FIGURES` define los materiales: color, vetas, brillo, luz propia y metal de los detalles. Los tipos son 0 liso, 1 con vetas, 2 madera y 3 con grietas. Los dos bandos tienen que distinguirse también de las losetas; el contorno ayuda, pero no arregla dos colores iguales.
 
-La forma es común a todos los juegos y está en `tools/sculptures.ts`. Lo que distingue a cada figura es el remate: conviene exagerarlo y mirarlo a tamaño de móvil. Después de cambiarla: `npm run figures` y volver a arrancar.
+La forma es común a todos los juegos y está en `tools/sculptures.ts`. Lo que distingue a cada figura es el remate: conviene exagerarlo y mirarlo a tamaño de móvil. Si crecen, el rey y la dama vuelven a taparse con los peones. Después de cambiarla: `npm run figures` y volver a arrancar.
 
 ## Luces
 

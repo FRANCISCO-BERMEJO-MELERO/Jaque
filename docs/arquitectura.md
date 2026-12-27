@@ -70,7 +70,8 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
   | `play` | Anima una jugada |
   | `go` | Pasa a otra posición sin efectos: deshacer y repetir |
   | `sit` | Sienta la cámara detrás de un color |
-  | `arrive`, `wander` | Entrada de la partida y vueltas del menú |
+  | `arrive`, `wander` | Entrada de la partida y vueltas de la muestra de «Personalización» |
+  | `gather`, `choose` | Reúne las figuras de un menú y destaca una |
   | `view` | Cambia entre perspectiva y desde arriba |
   | `hint` | Señala la pista |
   | `finish` | Anima el mate |
@@ -87,8 +88,8 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 **Que se reconozcan las figuras.** En la partida miden unos cincuenta píxeles, así que hay tres ayudas:
 
 - Un contorno, oscuro en las blancas y claro en las negras (`INK`). Es la misma malla algo más grande, de la que solo se dibuja la cara de atrás. La figura elegida lo lleva dorado.
-- La inclinación de la cámara, `PITCH.seat`. Con menos, cada fila tapa a la de detrás; con más, solo se ven coronillas.
-- Desde arriba, `#stand` recuesta las figuras dentro de su casilla para que enseñen el perfil. Solo cambia el dibujo: `Stage` no lo sabe.
+- La inclinación de la cámara, `PITCH.seat`, y la altura de las figuras. Van juntas: el rey y la dama no deben llegar a los peones de delante en la posición inicial.
+- `#stand` recuesta las figuras hacia el fondo según sube la cámara: un poco desde el asiento y del todo desde arriba. Así enseñan el perfil y no la coronilla. Solo cambia el dibujo: `Stage` no lo sabe.
 
 **Dos relojes.** `#clock` mueve las figuras y lo frena la cámara lenta. `#real` mueve la cámara y no se frena. Tocar durante un plano acelera los dos.
 
@@ -111,9 +112,11 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
-- **`styles.css`**: `--tile-a` y `--tile-b` son los colores de las losetas en uso. Los pone `dress`, y con ellos se pintan las casillas de los menús (`.square`).
+- **`styles.css`**: el texto va en papel, como las planillas y las tarjetas de mesa de un torneo; el rojo es para la acción principal y el amarillo de rotulador, para lo elegido. `--tile-a` y `--tile-b` son los colores de las losetas en uso, que pone `dress`.
 
-Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel abierto, el lienzo se encoge para que el tablero no quede tapado.
+**Menús sobre el tablero.** En `menu`, `duo` y `rival` las opciones son figuras de verdad. `gather`, en `main.ts`, dice cuáles y dónde; `Stage` avisa en cada fotograma por `onCast` de dónde han quedado en pantalla, y `follow` lleva allí los rótulos. Los rótulos son botones y campos normales con `data-cast`, así que funcionan con teclado y lector de pantalla. Mientras hay un reparto no hay posición: para volver a jugar hace falta `stage.set`.
+
+Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel lateral abierto, el lienzo se encoge para que el tablero no quede tapado.
 
 ## Archivos generados
 
@@ -122,7 +125,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `src/ui/figures/*.png` | `npm run figures` | Sí |
-| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 del plano del menú | Sí |
+| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalización», sin el panel | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
 
 La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que ejecutar `npm run figures` para que coincidan las pequeñas, y repetir las miniaturas de los escenarios.
@@ -148,4 +151,4 @@ El 3D, la cámara y la interfaz no tienen pruebas en el repositorio: se comprueb
 - No se ha probado en un móvil real ni en Safari.
 - No se han jugado partidas enteras contra cada nivel en la interfaz.
 - En el ordenador de desarrollo se midieron unos 36 fotogramas por segundo a 1088 × 810, con la galería anterior a la aplicación.
-- En perspectiva, el rey y la dama aún tapan un poco a la figura de detrás.
+- En perspectiva, el rey y la dama tapan un poco a una figura alta que tengan justo detrás.

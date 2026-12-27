@@ -15,9 +15,15 @@ interface Chunk { readonly color: Color; readonly place: Mutable<Pose> & { x: nu
 /** Desde dónde se mira: giro, inclinación, cercanía y punto de mira. */
 interface Shot { readonly yaw: number; readonly pitch: number; readonly zoom: number; readonly x: number; readonly z: number }
 interface Tween { readonly start: number; readonly ms: number; readonly real: boolean; readonly run: (t: number) => void; readonly done: () => void }
+/** Encuadre de un menú: inclinación, casillas que caben a lo ancho y a lo alto, y punto de mira. */
+export interface Framing { readonly pitch: number; readonly width: number; readonly height: number; readonly x: number; readonly z: number }
+/** Figura suelta que se enseña en un menú, en cualquier punto del tablero. */
+export interface Extra { readonly kind: string; readonly color: Color; readonly x: number; readonly z: number }
+/** Dónde pisa en la pantalla una figura de menú y cuánto mide ahí una casilla. */
+export interface Spot { readonly x: number; readonly y: number; readonly cell: number }
 export interface PlayOptions { readonly playable: boolean; readonly dropped?: boolean; /** Sin planos de cine, aunque estén activados. */ readonly plain?: boolean }
 
-const PITCH = { seat: 0.9, top: 1.42, close: 0.52 } as const;
+const PITCH = { seat: 1.1, top: 1.42, close: 0.52 } as const;
 
 /** Qué se marca en cada casilla; los números los entiende el shader. */
 const MARK = { last: 1, target: 2, selected: 3, capture: 4, check: 5 } as const;
@@ -43,6 +49,11 @@ export class Stage {
   readonly #onMove: (moves: readonly Move[], dropped: boolean) => void;
   readonly #onCursor: (square: Square) => void;
   readonly #units = new Map<Square, Unit>();
+  /** Las figuras de un menú. Mientras las hay, no hay posición en el tablero. */
+  #cast: Unit[] = [];
+  #chosen = -1;
+  /** Se llama tras cada fotograma mientras haya reparto, para que los rótulos sigan a las figuras. */
+  onCast: ((spots: readonly Spot[]) => void) | null = null;
   readonly #leaving = new Set<Unit>();
   readonly #chunks: Chunk[] = [];
   readonly #tweens = new Set<Tween>();
@@ -94,6 +105,7 @@ export class Stage {
   set(position: Position, last: Move | null, playable: boolean, entrance = false): void {
     this.#halt();
     this.#units.clear();
+    this.#cast = [];
     this.#chunks.length = 0;
     position.board.forEach((piece, square) => {
       if (piece) this.#units.set(square, this.#unit(piece.type, piece.color, square));
@@ -108,6 +120,33 @@ export class Stage {
         return this.#tween(200, (t) => { place.y = 0.16 * Math.sin(Math.PI * t); });
       });
     }
+  }
+
+  /** Vacía el tablero y coloca las figuras de un menú, con la cámara baja y cerca. */
+  gather(extras: readonly Extra[], shot: Framing, drop = true): void {
+    this.#halt();
+    this.#units.clear();
+    this.#chunks.length = 0;
+    this.#position = null;
+    this.#selected = this.#last = null;
+    this.#moves = [];
+    this.renderer.marks.fill(0);
+    this.#chosen = -1;
+    this.#cast = extras.map(({ kind, color, x, z }) => ({ kind, color, place: { x, y: 0, z, s: 1, ry: 0 }, flash: 0 }));
+    if (drop) this.#cast.forEach(({ place }, i) => void this.#tween(320, (t) => { place.y = 2.4 * (1 - t) ** 2; place.s = 0.4 + 0.6 * t; }, i * 70));
+    const turn = Math.round(this.#shot.yaw / (2 * Math.PI)) * 2 * Math.PI;
+    void this.#fly({ yaw: turn, pitch: shot.pitch, zoom: this.renderer.zoomFor(shot.pitch, shot.width, shot.height), x: shot.x, z: shot.z }, 700);
+  }
+
+  /** Destaca una figura del menú y hace que dé un saltito. */
+  choose(index: number): void {
+    if (index === this.#chosen) return;
+    this.#chosen = index;
+    this.renderer.marks.fill(0);
+    const place = this.#cast[index]?.place;
+    if (!place) return;
+    this.renderer.marks[(Math.floor(place.z + 4) * 8 + Math.floor(place.x + 4)) * 4] = MARK.selected;
+    void this.#tween(340, (t) => { place.y = 0.42 * Math.sin(Math.PI * t); });
   }
 
   /** Pasa a otra posición sin efectos, llevando cada figura a su sitio: para deshacer y repetir. */
@@ -461,7 +500,16 @@ export class Stage {
     this.#paintWave();
     const solids = [...this.#units, ...[...this.#leaving].map((unit) => [-1, unit] as const)].map(([square, { kind, color, place, flash }]): Solid =>
       ({ kind, color, place, flash, ...(square === this.#selected ? { hint: GOLD } : {}) }));
+    this.#cast.forEach(({ kind, color, place, flash }, i) => solids.push({ kind, color, place, flash, ...(i === this.#chosen ? { hint: GOLD } : {}) }));
     this.renderer.draw(calm() ? 0 : step, solids, this.#chunks.map(({ color, place }) => ({ kind: '', color, place })));
+    this.#label();
+  }
+
+  #label(): void {
+    if (this.#cast.length > 0) this.onCast?.(this.#cast.map(({ place }) => {
+      const [[left, y], [right]] = [-0.5, 0.5].map((side) => this.renderer.project([place.x + side, 0, place.z])) as [readonly [number, number], readonly [number, number]];
+      return { x: (left + right) / 2, y, cell: right - left };
+    }));
   }
 
   #paintWave(): void {
@@ -627,7 +675,7 @@ export class Stage {
     let found: { square: Square; far: number } | null = null;
     for (const [square, { color, kind, place }] of this.#units) {
       if (!this.#playable || color !== this.#position!.turn) continue;
-      const tall = { p: 0.75, r: 0.88, n: 1.1, b: 1.1, q: 1.15, k: 1.44 }[kind] ?? 1;
+      const tall = { p: 0.62, r: 0.8, n: 1, b: 1, q: 0.98, k: 1.25 }[kind] ?? 1;
       for (let y = 0.1; y < tall; y += 0.12) {
         const k = (y - from[1]) / to[1];
         const [x, , z] = add(from, to, k);
