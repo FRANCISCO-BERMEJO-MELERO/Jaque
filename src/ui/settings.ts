@@ -36,7 +36,7 @@ export function remember(change: Partial<Settings>): void {
 }
 
 const THUMBS = import.meta.glob<string>('../scene/thumbs/*.jpg', { eager: true, query: '?url', import: 'default' });
-const css = (color: Vec): string => `rgb(${color.map((c) => Math.round(255 * Math.min(1, c) ** (1 / 2.2))).join(' ')})`;
+export const css = (color: Vec): string => `rgb(${color.map((c) => Math.round(255 * Math.min(1, c) ** (1 / 2.2))).join(' ')})`;
 const button = (part: keyof Settings, value: string, body: string, kind: string): string =>
   `<button type="button" class="${kind}" data-set="${part}:${value}" aria-pressed="${settings[part] === value}">${body}</button>`;
 const scene = (name: ArenaName): string => {
@@ -52,7 +52,7 @@ export type Tab = 'escenarios' | 'tablero' | 'efectos';
 export const TABS: Readonly<Record<Tab, string>> = { escenarios: 'Escenarios', tablero: 'Tablero', efectos: 'Efectos' };
 
 export const PANELS: Readonly<Record<Tab, () => string>> = {
-  escenarios: () => `<label class="switch"><input type="checkbox" data-follow ${settings.follow ? 'checked' : ''} /><span>Cambiar de escenario según la apertura que se juegue</span></label>
+  escenarios: () => `<label class="switch"><input type="checkbox" role="switch" data-follow ${settings.follow ? 'checked' : ''} /><span>Cambiar de escenario según la apertura que se juegue</span></label>
     <h3>De aperturas</h3><div class="scenes">${SCENE_NAMES.filter((name) => SCENES[name].opening).map(scene).join('')}</div>
     <h3>Libres</h3><div class="scenes">${SCENE_NAMES.filter((name) => !SCENES[name].opening).map(scene).join('')}</div>`,
   tablero: () => `<h3>Losetas</h3><div class="chips">${own('tiles')}${keys(TILES).map((key) =>

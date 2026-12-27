@@ -11,17 +11,36 @@
     <link rel="stylesheet" href="/src/ui/styles.css" />
   </head>
   <body data-screen="menu">
+    <svg hidden>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4.5 10H14a5.5 5.5 0 0 1 0 11h-3" /></symbol>
+      <symbol id="i-hint" viewBox="0 0 24 24"><path d="M9 18h6M10 21.5h4M8.5 14.5a6.5 6.5 0 1 1 7 0c-.6.5-.8 1.2-.8 2H9.3c0-.8-.2-1.5-.8-2Z" /></symbol>
+      <symbol id="i-draw" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14" /></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21.5V3.5M6 4.5h12l-3 4 3 4H6" /></symbol>
+      <symbol id="i-first" viewBox="0 0 24 24"><path d="M18 5l-7 7 7 7M7 5v14" /></symbol>
+      <symbol id="i-previous" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7Z" /></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><path d="M7 6v12M17 6v12" /></symbol>
+      <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+      <symbol id="i-last" viewBox="0 0 24 24"><path d="M6 5l7 7-7 7M17 5v14" /></symbol>
+      <symbol id="i-branch" viewBox="0 0 24 24"><path d="M6 3.5v17M6 14c8 0 11-2 11-8M13 9l4-4 4 4" /></symbol>
+      <symbol id="i-top" viewBox="0 0 24 24"><path d="M4 4h16v16H4ZM4 12h16M12 4v16" /></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" /></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5M11 5l-7 7 7 7" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13.5h9L17.5 7M10 11v6M14 11v6" /></symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" /></symbol>
+    </svg>
     <canvas id="board" tabindex="0" aria-label="Tablero. Muévete con las flechas y pulsa Intro para elegir figura y destino."></canvas>
     <div id="bars" aria-hidden="true"></div>
     <p id="caption" aria-hidden="true"></p>
 
     <nav id="menu" aria-label="Menú">
       <h1>Jaque</h1>
-      <button type="button" id="resume" data-go="resume" hidden><b>Continuar</b><small></small></button>
-      <button type="button" data-go="duo"><b>Dos jugadores</b><small>En este mismo dispositivo</small></button>
-      <button type="button" data-go="rival"><b>Contra la máquina</b><small>Cinco niveles</small></button>
-      <button type="button" data-go="games"><b>Mis partidas</b><small>Retomarlas o verlas otra vez</small></button>
-      <button type="button" data-go="settings"><b>Personalización</b><small>Escenarios, tablero y efectos</small></button>
+      <button type="button" id="resume" data-go="resume" hidden><span class="square"><span class="figure wq"></span></span><span><b>Continuar</b><small></small></span></button>
+      <button type="button" data-go="duo"><span class="square light"><span class="figure bk"></span></span><span><b>Dos jugadores</b><small>En este mismo dispositivo</small></span></button>
+      <button type="button" data-go="rival"><span class="square"><span class="figure wn"></span></span><span><b>Contra la máquina</b><small>Cinco niveles</small></span></button>
+      <button type="button" data-go="games"><span class="square light"><span class="figure br"></span></span><span><b>Mis partidas</b><small>Retomarlas o verlas otra vez</small></span></button>
+      <button type="button" data-go="settings"><span class="square"><span class="figure wb"></span></span><span><b>Personalización</b><small>Escenarios, tablero y efectos</small></span></button>
     </nav>
 
     <main id="play">
@@ -32,25 +51,25 @@
         <div id="moves" role="group" aria-label="Jugadas"></div>
       </div>
       <div id="actions">
-        <span class="live">
-          <button type="button" id="undo" data-go="undo">Deshacer</button>
-          <button type="button" id="hint" data-go="hint">Pista</button>
-          <button type="button" id="draw" data-go="draw">Tablas</button>
-          <button type="button" data-go="resign">Abandonar</button>
-        </span>
-        <span class="past">
-          <button type="button" id="first" data-go="first" aria-label="Ir al principio">«</button>
-          <button type="button" id="previous" data-go="previous" aria-label="Jugada anterior">‹</button>
-          <button type="button" id="autoplay" data-go="autoplay">Reproducir</button>
-          <button type="button" id="next" data-go="next" aria-label="Jugada siguiente">›</button>
-          <button type="button" id="last" data-go="last" aria-label="Ir al final">»</button>
-          <button type="button" data-go="branch">Jugar desde aquí</button>
-        </span>
-        <span>
-          <button type="button" id="top" data-go="top">Desde arriba</button>
-          <button type="button" data-go="settings">Personalizar</button>
-          <button type="button" data-go="menu">Menú</button>
-        </span>
+        <div class="live">
+          <button type="button" id="undo" data-go="undo"><svg class="icon" aria-hidden="true"><use href="#i-undo" /></svg><span>Deshacer</span></button>
+          <button type="button" id="hint" data-go="hint"><svg class="icon" aria-hidden="true"><use href="#i-hint" /></svg><span>Pista</span></button>
+          <button type="button" id="draw" data-go="draw"><svg class="icon" aria-hidden="true"><use href="#i-draw" /></svg><span>Tablas</span></button>
+          <button type="button" data-go="resign"><svg class="icon" aria-hidden="true"><use href="#i-flag" /></svg><span>Abandonar</span></button>
+        </div>
+        <div class="past">
+          <button type="button" id="first" data-go="first" aria-label="Ir al principio"><svg class="icon" aria-hidden="true"><use href="#i-first" /></svg></button>
+          <button type="button" id="previous" data-go="previous" aria-label="Jugada anterior"><svg class="icon" aria-hidden="true"><use href="#i-previous" /></svg></button>
+          <button type="button" id="autoplay" data-go="autoplay"><svg class="icon" aria-hidden="true"><use href="#i-play" /></svg><span>Reproducir</span></button>
+          <button type="button" id="next" data-go="next" aria-label="Jugada siguiente"><svg class="icon" aria-hidden="true"><use href="#i-next" /></svg></button>
+          <button type="button" id="last" data-go="last" aria-label="Ir al final"><svg class="icon" aria-hidden="true"><use href="#i-last" /></svg></button>
+          <button type="button" data-go="branch"><svg class="icon" aria-hidden="true"><use href="#i-branch" /></svg><span>Jugar desde aquí</span></button>
+        </div>
+        <div>
+          <button type="button" id="top" data-go="top"><svg class="icon" aria-hidden="true"><use href="#i-top" /></svg><span>Desde arriba</span></button>
+          <button type="button" data-go="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings" /></svg><span>Personalizar</span></button>
+          <button type="button" data-go="menu"><svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg><span>Menú</span></button>
+        </div>
       </div>
     </main>
 

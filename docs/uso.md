@@ -54,7 +54,7 @@ Las partidas están en el navegador de cada dispositivo: no pasan del móvil al 
 
 ## Personalización
 
-Se abre desde el menú o en plena partida, y se recuerda.
+Se abre desde el menú o en plena partida, y se recuerda. El tablero sigue a la vista mientras eliges.
 
 - **Escenarios.** Hay 14. Ocho van con una apertura y aparecen al jugarla; se puede desactivar.
 - **Tablero.** 15 juegos de losetas, 10 de figuras y la luz de día, de atardecer o de noche. Se combinan con cualquier escenario, y «Como el escenario» deja lo que trae cada uno.

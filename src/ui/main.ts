@@ -6,19 +6,24 @@ import { createGame, describeResult, openGame, resign, undoCount, updateGame } f
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
-import type { Color, Move, Square } from '../rules/index.ts';
+import type { Color, Move, PieceType, Square } from '../rules/index.ts';
+import { TILES } from '../scene/arenas.ts';
 import type { ArenaName } from '../scene/arenas.ts';
 import { Renderer } from '../scene/renderer.ts';
 import { Stage, calm } from '../scene/stage.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
-import { PIECE_NAMES, figureHtml, pieceName } from './pieces.ts';
-import { PANELS, TABS, remember, settings } from './settings.ts';
+import { PIECE_NAMES, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
+import { PANELS, TABS, css, remember, settings } from './settings.ts';
 import type { Settings, Tab } from './settings.ts';
 
 const BASE = import.meta.env.BASE_URL;
 const SIDES: Readonly<Record<Color, string>> = { w: 'blancas', b: 'negras' };
+/** La figura de cada nivel: cuanto más vale, más fuerte juega. */
+const LEVEL_PIECES: Readonly<Record<Level, PieceType>> = { 1: 'p', 2: 'n', 3: 'b', 4: 'r', 5: 'q' };
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+/** Cambia el texto de un botón sin tocar su dibujo. */
+const label = (id: string, text: string): void => { find(id).querySelector('span')!.textContent = text; };
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 const escape = (text: string): string => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -58,6 +63,9 @@ function dress(name: ArenaName): void {
   renderer.figures = settings.figures === 'propia' ? SCENES[name].figures : settings.figures;
   if (renderer.hour !== settings.hour) renderer.refreshShadows();
   renderer.hour = settings.hour;
+  // Las casillas de los menús llevan los colores de las losetas.
+  document.body.style.setProperty('--tile-a', css(TILES[renderer.tiles].a));
+  document.body.style.setProperty('--tile-b', css(TILES[renderer.tiles].b));
   Object.assign(stage, { move: settings.move, capture: settings.capture, mate: settings.mate, camera: settings.camera });
 }
 
@@ -145,8 +153,9 @@ async function finish(result: Result, mover: Color): Promise<void> {
   const { title, detail } = describeResult(result, saved.names);
   const { names } = saved;
   const score = saved.mode === 'duo' ? `<p class="score">${[names.w, names.b].map((name) => `<span>${escape(name)} <b>${tally[name] ?? 0}</b></span>`).join('')}</p>` : '';
-  const answer = await ask(`<h2>${escape(title)}</h2><p>${detail[0]!.toUpperCase()}${detail.slice(1)}, en ${plural(Math.ceil(game.moves.length / 2), 'jugada', 'jugadas')}.</p>${score}`,
-    { rematch: 'Revancha', review: 'Repetir la partida', menu: 'Menú' });
+  const winners: Color[] = result.winner ? [result.winner] : ['w', 'b'];
+  const answer = await ask(`<div class="podium">${winners.map((color) => squareHtml('k', color)).join('')}</div><h2>${escape(title)}</h2><p>${detail[0]!.toUpperCase()}${detail.slice(1)}, en ${plural(Math.ceil(game.moves.length / 2), 'jugada', 'jugadas')}.</p>${score}`,
+    { rematch: 'Revancha', review: 'Repetir la partida', menu: 'Menú' }, 'ending');
   if (mine !== turn || !saved) return;
   if (answer === 'rematch') {
     // En la revancha se cambian los colores.
@@ -286,7 +295,7 @@ function plate(id: string, color: Color): void {
   const pieces = capturedBy(view)[color];
   const lead = materialLead(view.position, color);
   const thinking = search !== null && isRival(color);
-  element.innerHTML = `<i class="${color}"></i><b>${escape(saved!.names[color])}</b><small>${thinking ? 'Pensando…' : `Con ${SIDES[color]}`}</small>`
+  element.innerHTML = `${squareHtml('k', color)}<b>${escape(saved!.names[color])}</b><small>${thinking ? 'Pensando…' : `Con ${SIDES[color]}`}</small>`
     + `<span class="captured" role="img" aria-label="${pieces.length ? `Ha capturado: ${pieces.map((type) => PIECE_NAMES[type]).join(', ')}` : 'Sin capturas'}">`
     + `${pieces.map((type) => figureHtml(type, opposite(color))).join('')}</span>${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}`;
   element.classList.toggle('active', !over() && replay === null && game.position.turn === color);
@@ -300,17 +309,20 @@ function refresh(): void {
   const at = replay ?? game.moves.length;
   find('moves').innerHTML = game.notation('es').map((text, index) =>
     `${index % 2 === 0 ? `<span>${index / 2 + 1}.</span>` : ''}<button type="button" data-at="${index + 1}" ${replay === null ? 'disabled' : ''} ${index + 1 === at ? 'aria-current="true"' : ''}>${text}</button>`).join('');
-  find('moves').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const { status } = game;
   find('status').textContent = saved.result ? (({ title, detail }) => `${title} ${detail}`)(describeResult(saved.result, saved.names))
     : `${status.kind === 'playing' && status.check ? 'Jaque. ' : ''}Juegan ${SIDES[game.position.turn]}`;
   document.body.dataset.mode = replay !== null ? 'replay' : saved.mode;
   find<HTMLButtonElement>('undo').disabled = replay !== null || undoCount(saved, game) === 0;
   find<HTMLButtonElement>('hint').disabled = !canPlay() || search !== null;
-  find('hint').textContent = clue ? 'Ver la jugada' : 'Pista';
+  label('hint', clue ? 'Ver la jugada' : 'Pista');
   for (const id of ['first', 'previous']) find<HTMLButtonElement>(id).disabled = at === 0;
   for (const id of ['next', 'last']) find<HTMLButtonElement>(id).disabled = at === game.moves.length;
-  find('autoplay').textContent = document.body.classList.contains('playing') ? 'Parar' : 'Reproducir';
+  const running = document.body.classList.contains('playing');
+  label('autoplay', running ? 'Parar' : 'Reproducir');
+  find('autoplay').querySelector('use')!.setAttribute('href', running ? '#i-stop' : '#i-play');
+  // Al final: en el móvil, el hueco de la lista depende de lo que ocupe el estado.
+  find('moves').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 let captions = 0;
@@ -337,7 +349,7 @@ function ask(html: string, answers: Readonly<Record<string, string>>, kind = '')
   const dialog = find<HTMLDialogElement>('ask');
   if (dialog.open) dialog.close();
   dialog.className = kind;
-  dialog.innerHTML = `<form method="dialog">${html}<div class="answers">${Object.entries(answers).map(([value, label]) => `<button value="${value}">${label}</button>`).join('')}</div></form>`;
+  dialog.innerHTML = `<form method="dialog">${html}<div class="answers">${Object.entries(answers).map(([value, text]) => `<button value="${value}">${text}</button>`).join('')}</div></form>`;
   dialog.returnValue = '';
   dialog.showModal();
   return new Promise((done) => dialog.addEventListener('close', () => done(dialog.returnValue), { once: true }));
@@ -376,7 +388,7 @@ function show(next: Screen): void {
 }
 
 function drawer(title: string, body: string): void {
-  find('drawer').innerHTML = `<header><h2 tabindex="-1">${title}</h2><button type="button" data-go="back">Volver</button></header>${body}`;
+  find('drawer').innerHTML = `<header><h2 tabindex="-1">${title}</h2><button type="button" data-go="back">${iconHtml('back')}<span>Volver</span></button></header>${body}`;
   find('drawer').querySelector('h2')!.focus({ preventScroll: true });
 }
 
@@ -435,21 +447,28 @@ function setupDuo(): void {
   show('duo');
   drawer('Dos jugadores', `<form data-start="duo">
     <p>Os turnáis en este mismo dispositivo. La cámara cruza el tablero en cada jugada; toca la pantalla para saltártelo.</p>
-    <label>Con blancas<input name="white" maxlength="20" autocomplete="off" placeholder="Blancas" value="${escape(settings.white)}" /></label>
-    <label>Con negras<input name="black" maxlength="20" autocomplete="off" placeholder="Negras" value="${escape(settings.black)}" /></label>
-    <button type="button" data-go="swap">Cambiar los colores</button>
+    <label class="player">${squareHtml('k', 'w')}<span>Con blancas</span><input name="white" maxlength="20" autocomplete="off" placeholder="Blancas" value="${escape(settings.white)}" /></label>
+    <label class="player">${squareHtml('k', 'b')}<span>Con negras</span><input name="black" maxlength="20" autocomplete="off" placeholder="Negras" value="${escape(settings.black)}" /></label>
+    <button type="button" data-go="swap">${iconHtml('swap')}<span>Cambiar los colores</span></button>
     <button class="primary">Empezar</button></form>`);
 }
 
 function setupRival(): void {
   show('rival');
   const levels = (Object.keys(LEVELS) as unknown as Level[]).map((level) =>
-    `<label class="choice"><input type="radio" name="level" value="${level}" ${Number(level) === settings.level ? 'checked' : ''} /><span><b>${LEVELS[level].name}</b><small>${LEVELS[level].description}</small></span></label>`).join('');
+    `<label class="choice"><input type="radio" name="level" value="${level}" ${Number(level) === settings.level ? 'checked' : ''} />${squareHtml(LEVEL_PIECES[level], level % 2 ? 'w' : 'b')}<span><b>${LEVELS[level].name}</b><small>${LEVELS[level].description}</small></span></label>`).join('');
   drawer('Contra la máquina', `<form data-start="rival">
     <fieldset><legend>Nivel</legend><div class="list">${levels}</div></fieldset>
-    <fieldset><legend>Juegas con</legend><div class="thirds">${[['w', 'Blancas'], ['b', 'Negras'], ['random', 'Al azar']].map(([value, label], i) =>
-      `<label class="choice"><input type="radio" name="color" value="${value}" ${i === 0 ? 'checked' : ''} /><b>${label}</b></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Juegas con</legend><div class="thirds">${[['w', 'Blancas', squareHtml('k', 'w')], ['b', 'Negras', squareHtml('k', 'b')], ['random', 'Al azar', `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`]].map(([value, name, picture], i) =>
+      `<label class="choice"><input type="radio" name="color" value="${value}" ${i === 0 ? 'checked' : ''} />${picture}<b>${name}</b></label>`).join('')}</div></fieldset>
     <button class="primary">Empezar</button></form>`);
+}
+
+/** Con qué color se lee el resultado: entre dos no gana ni pierde «quien juega». */
+function outcome({ result, mode, color }: SavedGame): string {
+  if (!result) return 'pending';
+  if (mode === 'duo' || !result.winner) return '';
+  return result.winner === color ? 'won' : 'lost';
 }
 
 async function showGames(): Promise<void> {
@@ -466,10 +485,11 @@ async function showGames(): Promise<void> {
   const date = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   drawer('Mis partidas', games.length === 0 ? '<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>'
     : `<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
+        ${squareHtml(one.level ? LEVEL_PIECES[one.level] : 'k', one.mode === 'rival' ? opposite(one.color) : 'w')}
         <b>${escape(one.names.w)} contra ${escape(one.names.b)}</b>
-        <span>${one.result ? (({ title, detail }) => `${escape(title)} ${detail}`)(describeResult(one.result, one.names)) : 'A medias'}</span>
+        <span class="${outcome(one)}">${one.result ? (({ title, detail }) => `${escape(title)} ${detail}`)(describeResult(one.result, one.names)) : 'A medias'}</span>
         <small>${date.format(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
-        <button type="button" data-delete="${one.id}" aria-label="Borrar la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">Borrar</button></li>`).join('')}</ul>`);
+        <button type="button" data-delete="${one.id}" aria-label="Borrar la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">${iconHtml('trash')}</button></li>`).join('')}</ul>`);
 }
 
 function showSettings(): void {
@@ -518,7 +538,7 @@ function listen(): void {
     top: () => {
       const top = document.body.classList.toggle('top');
       stage.view(top);
-      find('top').textContent = top ? 'En perspectiva' : 'Desde arriba';
+      label('top', top ? 'En perspectiva' : 'Desde arriba');
     },
     first: () => { stop(); void seek(0); }, previous: () => { stop(); void seek(replay! - 1); },
     next: () => { stop(); void seek(replay! + 1); }, last: () => { stop(); void seek(game.moves.length); },

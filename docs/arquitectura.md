@@ -111,6 +111,9 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
+- **`styles.css`**: `--tile-a` y `--tile-b` son los colores de las losetas en uso. Los pone `dress`, y con ellos se pintan las casillas de los menús (`.square`).
+
+Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel abierto, el lienzo se encoge para que el tablero no quede tapado.
 
 ## Archivos generados
 
