@@ -82,6 +82,16 @@ Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con
 
 `rivalMove(motor, nivel, posición, señal?)` devuelve la respuesta del rival y `hint(motor, posición, señal?)`, la mejor jugada. `LEVELS` contiene los nombres y los ajustes de cada nivel.
 
+### Tablero: `src/ui/board.ts`
+
+`new Board(alJugar)` crea el tablero y `board.show({ position, lastMove, bottom, playable })` lo pinta. Solo avisa de jugadas legales, y al pintar otra posición cancela lo que se estuviera arrastrando. Se maneja con ratón, dedo o teclado (flechas, Intro y Escape).
+
+- `src/ui/layout.ts`: cálculos sin pantalla, como casillas, animaciones y capturas. Son los que llevan pruebas.
+- `src/ui/pieces.ts`: las figuras, dibujadas para Jaque.
+- `src/ui/main.ts`: la página. Por ahora se mueven los dos bandos y la partida no se guarda. Faltan el rival, las pistas y abandonar.
+
+Comprobado en Chrome de escritorio, con el dedo simulado y tamaños de 320 a 1920 píxeles de ancho. Falta probarlo en un móvil real y en Safari.
+
 ## 4. Decisiones técnicas
 
 - **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
