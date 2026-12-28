@@ -37,7 +37,7 @@ test('acertar lleva a los 1, 3, 7 y 21 días, y fallar al primer plazo', () => {
 
 test('lo estudiado se lee con cuidado y se junta sin perder lo más reciente', () => {
   const good = { ...line, step: 2, due: '2026-01-10', seen: '2026-01-07' };
-  assert.deepEqual(readStudy({ lines: [good, { ...good, moves: ['e5'] }, { ...good, step: 9 }, { ...good, due: '<b>' }, null], endings: { dama: 9, '<b>': 3, torre: 'x' }, learned: ['family e4 c5', 'family e4 c5', 'otra e4', 'line <b>', 3] }), { lines: [good], endings: { dama: 9 }, learned: ['family e4 c5'], challenges: {} });
+  assert.deepEqual(readStudy({ lines: [good, { ...good, moves: ['e5'] }, { ...good, step: 9 }, { ...good, due: '<b>' }, null], endings: { dama: 9, '<b>': 3, torre: 'x' }, learned: ['family e4 c5', 'family e4 c5', 'otra e4', 'line <b>', 3] }), { lines: [good], endings: { dama: 9 }, learned: ['family e4 c5'], challenges: {}, course: { lessons: [], chapters: {} } });
   assert.deepEqual(readStudy(undefined), EMPTY);
   const newer = { ...good, step: 1, seen: '2026-01-08' };
   assert.equal(mergeStudy({ ...EMPTY, lines: [good] }, { ...EMPTY, lines: [newer] }).lines[0], newer);
