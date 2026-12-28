@@ -17,6 +17,16 @@ export interface PracticeOptions {
   /** Sigue contra la máquina desde donde acabó la línea. */
   readonly onContinue: (game: Game) => void;
   readonly onLeave: () => void;
+  /** Añade la línea al repaso; falta si ya está. */
+  readonly onSave?: () => void;
+  /** Al repasar: se juega de memoria y se anota si se recordaba. */
+  readonly review?: {
+    readonly name: string;
+    readonly left: number;
+    /** Devuelve cuándo vuelve a tocar. Se llama una vez. */
+    readonly onDone: (right: boolean) => string;
+    readonly onNext: () => void;
+  };
 }
 
 /** Repetir una línea jugando un color; el otro lo juega la aplicación. */
@@ -32,6 +42,12 @@ export class PracticeLesson implements Lesson {
   #line: readonly string[];
   readonly #options: PracticeOptions;
   #table!: Table;
+  /** Pistas y jugadas malas de este repaso. */
+  #failed = false;
+  /** Salirse a otra línea buena una vez no es fallar; dos ya es no recordarla. */
+  #strays = 0;
+  #outcome: string | null = null;
+  #saved = false;
 
   constructor(options: PracticeOptions) {
     this.#options = options;
@@ -47,7 +63,7 @@ export class PracticeLesson implements Lesson {
   }
 
   #name(position: Position | undefined): void {
-    this.title = (position && this.#options.catalog.at(position)?.name) || this.title || 'Practicar aperturas';
+    this.title = this.#options.review?.name || (position && this.#options.catalog.at(position)?.name) || this.title || 'Practicar aperturas';
   }
 
   /** Juega lo que le toca al otro color y prepara el turno de quien practica. */
@@ -79,8 +95,17 @@ export class PracticeLesson implements Lesson {
 
   #finish(): void {
     this.ready = false;
+    const { review, onSave } = this.#options;
+    if (review) {
+      const right = !this.#failed && this.#strays < 2;
+      this.#outcome ??= (right ? '<h3 class="excellent">La recuerdas</h3>' : '<h3 class="inaccuracy">Aún no la tienes</h3>') + `<p>${review.onDone(right)}</p>`;
+      this.html = this.#outcome;
+      this.buttons = { again: 'Otra vez', next: review.left > 1 ? 'Siguiente' : 'Terminar' };
+      this.#table.draw();
+      return;
+    }
     this.html = `<h3 class="excellent">Línea completa</h3><p>${this.#guided ? 'Prueba ahora a repetirla de memoria.' : 'La has jugado entera de memoria.'}</p>`;
-    this.buttons = { ...(this.#guided ? { memory: 'De memoria' } : { again: 'Otra vez' }), continue: 'Seguir jugando', leave: 'Catálogo' };
+    this.buttons = { ...(this.#guided ? { memory: 'De memoria' } : { again: 'Otra vez' }), ...(onSave && !this.#saved && { save: 'Añadir al repaso' }), continue: 'Seguir jugando', leave: 'Catálogo' };
     this.#table.draw();
   }
 
@@ -93,11 +118,13 @@ export class PracticeLesson implements Lesson {
     if (sameMove(wanted, move)) return this.#advance();
 
     this.ready = false;
+    const { review } = this.#options;
     if (catalog.has(game.position)) {
+      this.#strays++;
       const named = catalog.at(game.position);
       const other = named ?? catalog.towards(game.position)!;
       this.html = `<h3 class="good">Eso es otra apertura</h3><p>${named ? '' : 'Lleva a: '}${other.name}.${doubtfulFor(other) === this.color ? ' Es dudosa para ti.' : ''}</p>`;
-      this.buttons = { follow: 'Seguir por ella', undo: 'Volver a la línea' };
+      this.buttons = { ...(!review && { follow: 'Seguir por ella' }), undo: 'Volver a la línea' };
       this.#table.draw();
       return;
     }
@@ -107,11 +134,15 @@ export class PracticeLesson implements Lesson {
     const mark = await new Reviewer(engine, game, startFen, signal).judge(game.moves.length - 1);
     if (signal.aborted) return;
     if (isBad(mark.verdict)) {
+      this.#failed = true;
       const text = sayMark(mark, before, move);
       if (mark.reply) await this.#table.play(parseUci(game.position, mark.reply));
       if (signal.aborted) return;
       this.html = text;
-    } else this.html = '<h3 class="good">Es jugable</h3><p>Aunque no es la línea que practicas.</p>';
+    } else {
+      this.#strays++;
+      this.html = '<h3 class="good">Es jugable</h3><p>Aunque no es la línea que practicas.</p>';
+    }
     this.buttons = { undo: 'Volver a la línea' };
     this.#table.draw();
   }
@@ -120,7 +151,14 @@ export class PracticeLesson implements Lesson {
     const { game } = this.#table;
     if (name === 'continue') return this.#options.onContinue(game);
     if (name === 'leave') return this.#options.onLeave();
+    if (name === 'next') return this.#options.review?.onNext();
+    if (name === 'save') {
+      this.#options.onSave?.();
+      this.#saved = true;
+      return this.#finish();
+    }
     if (name === 'hint') {
+      this.#failed = true;
       this.arrow = [parseSan(game.position, this.#line[game.moves.length]!).from];
       this.#table.draw();
       return;

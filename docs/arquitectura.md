@@ -9,8 +9,9 @@ TypeScript sin bibliotecas de interfaz ni de 3D. La única dependencia de ejecuc
 | `src/rules/` | Reglas del ajedrez, FEN, SAN y PGN | De nada |
 | `src/engine/` | Stockfish, el rival y las pistas | De nada |
 | `src/review/` | Valora las jugadas y las explica | `rules` y `engine` |
-| `src/openings/` | El catálogo de aperturas: líneas, nombres y búsqueda | `rules` |
-| `src/games/` | Qué se guarda de una partida y dónde | `rules`, y los tipos `Level` de `engine` y `Mark` de `review` |
+| `src/openings/` | El catálogo de aperturas y las fichas de estudio | `rules` |
+| `src/endings/` | Los finales que se practican | `rules` |
+| `src/games/` | Lo que se guarda, el repaso espaciado y las cuentas del progreso | `rules`, y los tipos `Level` de `engine` y `Mark` de `review` |
 | `src/scene/` | El tablero 3D | `rules` |
 | `src/ui/` | Menú, partida, repetición y personalización | De todas las anteriores |
 | `tools/` | Lo que se genera antes de compilar | `scene` |
@@ -62,7 +63,11 @@ Cada nivel, en `LEVELS`, tiene tres ajustes:
 
 En las ocho primeras medias jugadas también el nivel máximo varía un poco, para no repetir siempre la misma partida.
 
-**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
+**Estudio.** `study.ts` guarda en `localStorage`, con la clave `jaque-estudio`, las líneas del repaso y los finales superados. Los días son textos como «2026-01-31», en la hora local, y se comparan como textos. `DELAYS` son los plazos.
+
+**Progreso.** `progress.ts` cuenta resultados y errores a partir de las partidas. Solo entran las jugadas contra la máquina desde la posición inicial y, para los errores, las valoradas enteras con diez jugadas propias o más.
+
+**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Lo estudiado viaja en la misma copia y lo junta `mergeStudy`: de cada línea queda la repasada más recientemente. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
 
 ## Valoración: `src/review/`
 
@@ -81,7 +86,13 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 - **`names.ts`** traduce los nombres. Las familias que no siguen la regla general están en `FAMILIES`; de las variantes solo se traducen las palabras corrientes.
 - **`catalog.ts`** reconoce posiciones, no órdenes de jugadas: guarda las claves de `positionKey` de todas las líneas. Construirlo tarda unas décimas, así que `loadCatalog`, en `main.ts`, lo carga la primera vez que hace falta y en un fichero aparte.
 
-`explorer.ts` pinta la pantalla del catálogo y `practice.ts` es la lección que repite una línea.
+- **`sheets.ts`** son las fichas. Las líneas se escriben en la notación inglesa que da `Game.notation('en')`, porque el repaso compara los textos; `test/study.test.ts` lo comprueba. Antes de añadir una hay que valorarla con Stockfish: las líneas acaban igualadas, y los errores típicos, con al menos un peón de desventaja para quien se equivoca.
+
+`explorer.ts` pinta la pantalla: `view` es lo que se mira y `browse` lo cambia según el botón. `practice.ts` es la lección que repite una línea; con `review` se juega de memoria y anota el resultado.
+
+## Finales: `src/endings/`
+
+`endings.ts` tiene las posiciones y `ui/ending.ts`, la lección. La máquina juega siempre la mejor defensa. Tras cada jugada, `isLost` decide con su valoración si se ha escapado el resultado, y lo confirma con cuatro veces más tiempo antes de decirlo. En 480 posiciones de rey y peón contra rey, comparadas con la solución exacta, acertó todas.
 
 ## Escenario: `src/scene/`
 
@@ -92,7 +103,8 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
   | `set` | Coloca una posición de golpe |
   | `play` | Anima una jugada |
   | `go` | Pasa a otra posición sin efectos: deshacer y repetir |
-  | `sit` | Sienta la cámara detrás de un color |
+  | `sit` | Sienta la cámara detrás de un color. Mover o cambiar de posición corta el viaje |
+  | `face` | Lo mismo, pero de golpe |
   | `arrive`, `wander` | Entrada de la partida y vueltas de la muestra de «Personalización» |
   | `view` | Cambia entre perspectiva y desde arriba |
   | `hint` | Señala la pista |
@@ -178,6 +190,10 @@ La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que repet
 | `rules.test.ts`, `pgn.test.ts` | Finales, enroque, notación, FEN y PGN |
 | `rival.test.ts` | Elección de jugada, cancelación y fallo de arranque |
 | `games.test.ts` | Guardar, reabrir y deshacer |
+| `review.test.ts` | Categorías, motivos y ejercicios |
+| `openings.test.ts` | Catálogo, búsqueda, traducción y práctica de una línea |
+| `study.test.ts` | Plazos del repaso, fichas, finales y progreso |
+| `transfer.test.ts` | PGN y copias |
 | `layout.test.ts` | Qué figura va a cada casilla y qué se ha capturado |
 
 El 3D, la cámara y la interfaz no tienen pruebas en el repositorio: se comprueban en el navegador, a tamaño de móvil y de ordenador.

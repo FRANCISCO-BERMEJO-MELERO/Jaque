@@ -4,11 +4,15 @@ import type { Level } from '../engine/rival.ts';
 import { Stockfish } from '../engine/stockfish.ts';
 import { addMark, createGame, describeResult, openGame, resign, undoCount, updateGame } from '../games/record.ts';
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
+import { progressOf } from '../games/progress.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
+import { addLines, answerLine, dayOf, dueLines, lineKey, loadStudy, mergeStudy, passEnding, removeLine, saveStudy } from '../games/study.ts';
+import type { Study } from '../games/study.ts';
 import { allToPgn, merge, readBackup, toBackup, toPgn } from '../games/transfer.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
-import type { Color, Move, PieceType, Promotion, Square } from '../rules/index.ts';
+import type { Color, Move, PieceType, Square } from '../rules/index.ts';
 import type { Catalog } from '../openings/catalog.ts';
+import { ENDINGS } from '../endings/endings.ts';
 import { drillsOf } from '../review/drills.ts';
 import { Reviewer, worstMoves } from '../review/review.ts';
 import type { Mark, Verdict } from '../review/review.ts';
@@ -16,13 +20,15 @@ import type { ArenaName } from '../scene/arenas.ts';
 import { flatSymbols } from '../scene/flat.ts';
 import { Renderer } from '../scene/renderer.ts';
 import { Stage, calm } from '../scene/stage.ts';
-import { bookHtml, frameHtml, view } from './explorer.ts';
+import { EndingLesson } from './ending.ts';
+import { bookHtml, browse, frameHtml, lineName, view, viewed } from './explorer.ts';
 import { DrillLesson } from './lessons.ts';
 import type { Lesson, Table } from './lessons.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
 import { PIECE_NAMES, diagramHtml, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
 import { PracticeLesson } from './practice.ts';
+import { progressHtml } from './progress.ts';
 import { PANELS, TABS, remember, settings } from './settings.ts';
 import type { Settings, Tab } from './settings.ts';
 
@@ -444,7 +450,8 @@ async function teach(next: Lesson): Promise<void> {
   showArena(arenaOf(game));
   show('play');
   stage.set(game.position, null, canPlay());
-  void stage.sit(next.color);
+  // Sin recorrido: la lección mueve enseguida, y mover corta el viaje de la cámara.
+  stage.face(next.color);
   refresh();
   await next.start(table);
   if (!current.signal.aborted) settle();
@@ -525,7 +532,7 @@ async function showOpenings(): Promise<void> {
   saved = null;
   stage.active = false;
   show('openings');
-  paint(view.game, 'w', 'Apertura');
+  paintOpening();
   drawer('Aperturas', '<p>Abriendo el catálogo…</p>');
   try {
     await loadCatalog();
@@ -539,27 +546,79 @@ async function showOpenings(): Promise<void> {
 }
 
 function renderBook(): void {
-  find('book').innerHTML = bookHtml(catalog!);
-  paint(view.game, 'w', 'Apertura');
+  find('book').innerHTML = bookHtml(catalog!, study);
+  paintOpening();
+}
+const paintOpening = (): void => paint(viewed(), view.sheet?.color ?? 'w', 'Apertura');
+
+/** Después de pulsar un botón del catálogo. */
+function explore(): void {
+  find<HTMLInputElement>('search').value = view.query;
+  renderBook();
+  if (view.query) return;
+  find('drawer').scrollTop = 0;
+  // El botón pulsado ya no existe: el foco pasa a la jugada en la que se está o al título.
+  const heading = find('drawer').querySelector<HTMLElement>('h2');
+  (find('book').querySelector<HTMLElement>('.steps [aria-current], h3[tabindex]') ?? heading)?.focus({ preventScroll: true });
 }
 
-function explore(next: Game): void {
-  view.game = next;
-  view.query = '';
-  find<HTMLInputElement>('search').value = '';
-  renderBook();
-  find('drawer').scrollTop = 0;
-  // El botón pulsado ya no existe: el foco pasa a la jugada en la que se está.
-  find('book').querySelector<HTMLElement>('.steps [aria-current]')?.focus({ preventScroll: true });
+/** Lo que se estudia fuera de las partidas. */
+let study = loadStudy();
+function learn(next: Study): void {
+  study = next;
+  try {
+    saveStudy(study);
+  } catch {
+    say('No se ha podido guardar el progreso en este navegador');
+  }
+}
+
+const sayPractice = (mark: Mark): string => `<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span></h3><p>${mark.comment}</p>`;
+
+/** Repasa de memoria la primera línea que toque hoy. */
+async function recall(): Promise<void> {
+  const book = await loadCatalog();
+  const today = dayOf();
+  const due = dueLines(study, today);
+  const [line] = due;
+  if (!line) {
+    void showOpenings();
+    return;
+  }
+  const key = lineKey(line);
+  void teach(new PracticeLesson({
+    catalog: book, line: line.moves, color: line.color, guided: false, sayMark: sayPractice,
+    onContinue: () => {}, onLeave: () => void showOpenings(),
+    review: {
+      name: lineName(book, line), left: due.length,
+      onDone: (right) => {
+        learn(answerLine(study, key, right, today));
+        const days = Math.round((Date.parse(study.lines.find((one) => lineKey(one) === key)!.due) - Date.parse(today)) / 86_400_000);
+        return days === 1 ? 'Volverá mañana.' : `Volverá dentro de ${days} días.`;
+      },
+      onNext: () => void recall(),
+    },
+  }));
+}
+
+/** Añade al repaso las líneas de la ficha abierta. */
+function learnSheet(): void {
+  const { sheet } = view;
+  if (!sheet) return;
+  learn(addLines(study, sheet.lines.map(({ moves }) => ({ moves: moves.split(' '), color: sheet.color })), dayOf()));
+  explore();
 }
 
 function practiseLine(color: Color): void {
-  const line = view.game.notation('en');
+  const { line } = view;
   // Con negras hace falta al menos una jugada suya: si no la hay, se sigue la línea más corta.
-  const full = color === 'b' && line.length < 2 ? [...line, ...catalog!.rest(view.game.position)] : line;
+  const full = color === 'b' && line.length < 2 ? [...line, ...catalog!.rest(Game.replay(line).position)] : line;
+  const entry = { moves: full, color };
+  const known = study.lines.some((one) => lineKey(one) === lineKey(entry));
   void teach(new PracticeLesson({
     catalog: catalog!, line: full, color, guided: true,
-    sayMark: (mark) => `<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span></h3><p>${mark.comment}</p>`,
+    sayMark: sayPractice,
+    ...(!known && { onSave: () => learn(addLines(study, [entry], dayOf())) }),
     onContinue: (played) => {
       const start = createGame(againstMachine(color));
       enter(updateGame(start, played), false);
@@ -580,6 +639,50 @@ function describeOpening(one: Game): string {
   const name = openings.at(-1)?.name;
   if (!name) return '';
   return plies < one.moves.length ? `${name}. Fuera del catálogo en ${nameOf(one, plies)}` : name;
+}
+
+// Finales
+
+function showEndings(): void {
+  leave();
+  saved = null;
+  stage.active = false;
+  show('endings');
+  drawer('Finales', `<p>Practica contra la mejor defensa. Cada uno tiene tres posiciones.</p><div class="list endings">${ENDINGS.map(({ id, title, how, color, pieces }) =>
+    `<button type="button" class="choice" data-ending="${id}"><span class="set">${squareHtml('k', color)}${pieces.map((type) => squareHtml(type, color)).join('')}</span><span><b>${title}</b><small>${how}</small>${study.endings[id] ? `<small class="won">✓ Superado en ${plural(study.endings[id], 'jugada', 'jugadas')}</small>` : ''}</span></button>`).join('')}</div>`);
+  paintEnding(ENDINGS[0]!.id);
+}
+
+function paintEnding(id: string): void {
+  const { starts, color, title } = ENDINGS.find((one) => one.id === id)!;
+  paint(new Game(starts[0]), color, title);
+}
+
+function practiseEnding(id: string, start = 0): void {
+  const ending = ENDINGS.find((one) => one.id === id)!;
+  void teach(new EndingLesson(ending, start, {
+    onPassed: (moves) => learn(passEnding(study, id, moves)),
+    onAgain: () => practiseEnding(id, start + 1),
+    onLeave: showEndings,
+  }));
+}
+
+// Progreso
+
+async function showProgress(): Promise<void> {
+  show('progress');
+  picture();
+  drawer('Progreso', '<p>Haciendo cuentas…</p>');
+  let games: SavedGame[] = [];
+  try {
+    games = await listGames();
+  } catch { /* Sin partidas guardadas quedan los finales y el repaso. */ }
+  if (screen !== 'progress') return;
+  listed = games;
+  const drills = drillsOf(games);
+  drawer('Progreso', progressHtml(progressOf(games), { solved: drills.filter(({ solved }) => solved).length, total: drills.length }, study));
+  const latest = find('drawer').querySelectorAll<HTMLElement>('[data-column]');
+  picture(games.find(({ id }) => id === latest[latest.length - 1]?.dataset.open));
 }
 
 // Repetición
@@ -713,7 +816,7 @@ function announce(square: Square): void {
 
 // Pantallas
 
-type Screen = 'menu' | 'games' | 'openings' | 'settings' | 'play';
+type Screen = 'menu' | 'games' | 'openings' | 'endings' | 'progress' | 'settings' | 'play';
 let screen: Screen = 'menu';
 let tab: Tab = 'escenarios';
 
@@ -722,7 +825,9 @@ function show(next: Screen): void {
   document.body.dataset.screen = next;
   if (next !== 'play') stop();
   // En estas el diagrama ocupa el sitio del tablero.
-  stage.resting = next === 'menu' || next === 'games' || next === 'openings';
+  stage.resting = next !== 'settings' && next !== 'play';
+  document.body.classList.toggle('flat', stage.resting);
+  delete find('diagram').dataset.id;
   find('drawer').hidden = next === 'play' || next === 'menu';
   if (next === 'menu' || next === 'play') find('drawer').replaceChildren();
 }
@@ -774,6 +879,7 @@ async function offerGames(): Promise<void> {
   delete find('diagram').dataset.go;
   find('recent').replaceChildren();
   find('pending').textContent = '';
+  find('due').textContent = String(dueLines(study, dayOf()).length || '');
   picture();
   let games: SavedGame[];
   try {
@@ -950,12 +1056,15 @@ function restore(): void {
     const [file] = input.files ?? [];
     if (!file) return;
     try {
-      const { games, damaged } = readBackup(await file.text());
+      const { games, study: theirs, damaged } = readBackup(await file.text());
       const { changed, added } = merge(await listGames(), games);
       for (const one of changed) await saveGame(one);
+      const before = JSON.stringify(study);
+      learn(mergeStudy(study, theirs));
+      const studied = JSON.stringify(study) !== before;
       if (screen === 'games') await showGames();
       const updated = changed.length - added;
-      const parts = [added > 0 ? plural(added, 'partida nueva', 'partidas nuevas') : '', updated > 0 ? plural(updated, 'actualizada', 'actualizadas') : ''].filter(Boolean);
+      const parts = [added > 0 ? plural(added, 'partida nueva', 'partidas nuevas') : '', updated > 0 ? plural(updated, 'actualizada', 'actualizadas') : '', studied ? 'lo que has estudiado' : ''].filter(Boolean);
       await ask(`<h2>Copia importada</h2><p>${parts.length > 0 ? `${parts.join(' y ')}.` : 'Ya lo tenías todo.'}${damaged > 0 ? ` ${plural(damaged, 'partida dañada', 'partidas dañadas')} sin importar.` : ''}</p>`, { close: 'Cerrar' });
     } catch (error) {
       await ask(`<h2>No se ha podido importar</h2><p>${escape(error instanceof Error ? error.message : 'Error desconocido')}.</p>`, { close: 'Cerrar' });
@@ -1001,10 +1110,11 @@ async function openSaved(id: string): Promise<void> {
 
 function listen(): void {
   const actions: Record<string, () => void> = {
-    games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), settings: showSettings, back,
+    games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), endings: showEndings, progress: () => void showProgress(),
+    recall: () => void recall(), learn: learnSheet, settings: showSettings, back,
     resume: () => void openSaved(find('resume').dataset.id!),
     menu: home, restore,
-    backup: () => download(`jaque-copia-${today()}.json`, toBackup(listed), 'application/json'),
+    backup: () => download(`jaque-copia-${today()}.json`, toBackup(listed, study), 'application/json'),
     pgn: () => download(`jaque-partidas-${today()}.pgn`, allToPgn(listed), 'application/x-chess-pgn'),
     undo, hint: () => void help(), resign: () => void giveUp('resign'), draw: () => void giveUp('draw'),
     top: () => {
@@ -1025,7 +1135,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],[data-tab],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],[data-tab],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-pitfall],[data-forget],[data-ending]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -1033,17 +1143,15 @@ function listen(): void {
       void seek(Math.round((event.clientX - left) / width * game.moves.length));
     }
     if (!target) return;
-    const { go, at, open, delete: gone, export: sent, tab: nextTab, set, act, next, step, line: row, first, practice } = target.dataset;
-    if (next) {
-      const [from, to, promotion] = next.split(' ');
-      const grown = Game.replay(view.game.notation('en'));
-      grown.play({ from: Number(from), to: Number(to), ...(promotion && { promotion: promotion as Promotion }) });
-      explore(grown);
-    } else if (step) explore(Game.replay(view.game.notation('en').slice(0, Number(step))));
-    else if (row) explore(Game.replay(catalog!.openings[Number(row)]!.moves));
-    else if (practice) practiseLine(practice as Color);
-    else if (first !== undefined) { view.first = first; renderBook(); }
-    else if (target.matches('[data-sound]')) { view.sound = !view.sound; renderBook(); }
+    const { go, at, open, delete: gone, export: sent, tab: nextTab, set, act, practice, forget, ending } = target.dataset;
+    if (screen === 'openings' && catalog && browse(catalog, target.dataset)) explore();
+    if (practice) practiseLine(practice as Color);
+    if (ending) practiseEnding(ending);
+    if (forget) {
+      learn(removeLine(study, forget));
+      renderBook();
+      find('book').querySelector('details')?.setAttribute('open', '');
+    }
     if (act) void lesson?.act(act);
     if (go) actions[go]?.();
     else if (at) { stop(); void seek(Number(at)); }
@@ -1087,9 +1195,13 @@ function listen(): void {
     view.query = (target as HTMLInputElement).value;
     renderBook();
   });
-  // En «Mis partidas», el diagrama enseña la que se señala.
+  // En «Mis partidas», «Progreso» y «Finales», el diagrama enseña lo que se señala.
   for (const event of ['pointerover', 'focusin'] as const) document.addEventListener(event, ({ target }) => {
-    const id = screen === 'games' ? (target as HTMLElement).closest?.<HTMLElement>('[data-open]')?.dataset.open : undefined;
+    const pointed = (target as HTMLElement).closest?.<HTMLElement>('#drawer [data-open], [data-ending]')?.dataset;
+    if (!pointed) return;
+    if (pointed.column) find('column').textContent = `${pointed.column}.`;
+    if (pointed.ending) paintEnding(pointed.ending);
+    const id = pointed.open;
     if (id && id !== find('diagram').dataset.id) {
       find('diagram').dataset.id = id;
       picture(listed.find((one) => one.id === id));

@@ -4,6 +4,8 @@ import { formatPgn } from '../rules/index.ts';
 import type { Color } from '../rules/index.ts';
 import { openGame } from './record.ts';
 import type { Result, SavedGame } from './record.ts';
+import { readStudy } from './study.ts';
+import type { Study } from './study.ts';
 
 const APP = 'jaque';
 const VERSION = 1;
@@ -29,7 +31,7 @@ export const allToPgn = (games: readonly SavedGame[]): string => games.flatMap((
   }
 }).join('\n');
 
-export const toBackup = (games: readonly SavedGame[]): string => JSON.stringify({ app: APP, version: VERSION, games });
+export const toBackup = (games: readonly SavedGame[], study: Study): string => JSON.stringify({ app: APP, version: VERSION, games, study });
 
 const VERDICTS: readonly Verdict[] = ['excellent', 'good', 'inaccuracy', 'mistake', 'blunder', 'doubtful'];
 const REASONS: readonly Result['reason'][] = ['checkmate', 'resignation', 'agreement', 'stalemate', 'insufficient-material', 'threefold-repetition', 'fifty-moves'];
@@ -77,7 +79,7 @@ function readGame(value: unknown): SavedGame | null {
 }
 
 /** Lee una copia. Lanza un error si no lo es; las partidas dañadas se cuentan aparte. */
-export function readBackup(text: string): { readonly games: readonly SavedGame[]; readonly damaged: number } {
+export function readBackup(text: string): { readonly games: readonly SavedGame[]; readonly study: Study; readonly damaged: number } {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -88,7 +90,7 @@ export function readBackup(text: string): { readonly games: readonly SavedGame[]
   if (data['version'] !== VERSION) throw new Error('Esa copia es de otra versión de Jaque');
   const games = data['games'].map(readGame);
   const good = games.filter((one) => one !== null);
-  return { games: good, damaged: games.length - good.length };
+  return { games: good, study: readStudy(data['study']), damaged: games.length - good.length };
 }
 
 const marked = ({ marks }: SavedGame): number => marks?.filter(Boolean).length ?? 0;

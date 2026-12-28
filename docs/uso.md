@@ -64,9 +64,31 @@ El catálogo tiene 3865 líneas con nombre. Avanza tocando las jugadas de la lis
 
 **Practicar con blancas** o **con negras** repite la línea que tienes delante: primero con la jugada señalada y después **De memoria**. Al acabar puedes seguir jugando contra la máquina desde ahí.
 
-Si te sales de la línea, la aplicación distingue tres casos: es otra apertura, y puedes seguir por ella; es jugable, aunque no sea la que practicas; o es mala, y ves la respuesta que la castiga.
+### Fichas
+
+Hay seis: italiana, defensa con 1… e5, gambito de dama rehusado y, más breves, contra la siciliana, la francesa y la Caro-Kann. Cada una explica la idea, el plan de cada bando, sus líneas y los errores típicos. Toca una línea o un error para verlo en el diagrama, y sus jugadas para recorrerlo.
+
+### Repaso
+
+Añade líneas desde una ficha o al acabar de practicar una. Las que aciertas vuelven a los 1, 3, 7 y 21 días; si fallas, al día siguiente. El menú dice cuántas tocan hoy.
+
+Se juegan de memoria. Pedir una pista o hacer una jugada mala cuenta como fallo. Salirte una vez a otra jugada buena, no.
+
+### Si te sales de la línea
+
+La aplicación distingue tres casos: es otra apertura, y puedes seguir por ella; es jugable, aunque no sea la que practicas; o es mala, y ves la respuesta que la castiga.
 
 «Mis partidas» y el repaso dicen qué apertura jugaste y en qué jugada saliste del catálogo.
+
+## Finales
+
+Son cinco: mate con dos torres, con dama y con torre, coronar un peón y aguantar tablas contra un peón. La máquina se defiende lo mejor posible y, si una jugada estropea el resultado, te lo dice y puedes deshacerla. Se dan por superados sin usar pistas.
+
+## Progreso
+
+- **Resultados por nivel**, en partidas contra la máquina empezadas desde el principio.
+- **Errores por partida**, en las 20 últimas ya valoradas de al menos diez jugadas tuyas. Señala una columna para ver cuál es y tócala para abrirla.
+- **Práctica:** ejercicios resueltos, finales superados y líneas en repaso.
 
 ## La cámara
 
@@ -97,7 +119,7 @@ Las partidas están en el navegador de cada dispositivo. Para juntar las del mó
 1. En uno, pulsa **Guardar copia** y pasa el archivo al otro.
 2. En el otro, pulsa **Importar copia** y elige el archivo.
 
-Se juntan las dos listas, con sus valoraciones y ejercicios. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
+Se juntan las dos listas, con sus valoraciones, ejercicios, finales y repaso de aperturas. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
 
 **Exportar en PGN** guarda todas las partidas en el formato de Lichess y Chess.com; el icono de descarga de cada una, solo esa.
 
