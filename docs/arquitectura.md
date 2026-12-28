@@ -9,6 +9,7 @@ TypeScript sin bibliotecas de interfaz ni de 3D. La única dependencia de ejecuc
 | `src/rules/` | Reglas del ajedrez, FEN, SAN y PGN | De nada |
 | `src/engine/` | Stockfish, el rival y las pistas | De nada |
 | `src/review/` | Valora las jugadas y las explica | `rules` y `engine` |
+| `src/openings/` | El catálogo de aperturas: líneas, nombres y búsqueda | `rules` |
 | `src/games/` | Qué se guarda de una partida y dónde | `rules`, y los tipos `Level` de `engine` y `Mark` de `review` |
 | `src/scene/` | El tablero 3D | `rules` |
 | `src/ui/` | Menú, partida, repetición y personalización | De todas las anteriores |
@@ -71,6 +72,14 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 - **`drills.ts`** saca los ejercicios de las partidas valoradas: los errores propios contra la máquina, sin repetir posiciones. Lo resuelto se anota en `solved`, dentro de la partida de la que salió.
 
 En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y `review`, las que falten de una terminada. Las dos usan `judging`, aparte de `search`, porque la respuesta del rival no debe cancelarlas; `leave` sí las cancela. `rate` se pide antes que la respuesta, y el motor atiende en orden. Mientras `review` avanza no se rehace la lista de jugadas: se añade cada signo en su sitio, para no comerse los toques.
+
+## Aperturas: `src/openings/`
+
+- **`lines.ts`** son las 3865 líneas de Lichess con la probabilidad de ganar de las blancas. Lo genera `tools/openings.ts`, que las valora con Stockfish completo.
+- **`names.ts`** traduce los nombres. Las familias que no siguen la regla general están en `FAMILIES`; de las variantes solo se traducen las palabras corrientes.
+- **`catalog.ts`** reconoce posiciones, no órdenes de jugadas: guarda las claves de `positionKey` de todas las líneas. Construirlo tarda unas décimas, así que `loadCatalog`, en `main.ts`, lo carga la primera vez que hace falta y en un fichero aparte.
+
+`explorer.ts` pinta la pantalla del catálogo y `practice.ts` es la lección que repite una línea.
 
 ## Escenario: `src/scene/`
 
@@ -147,6 +156,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 
 | Archivo | Quién lo genera | ¿En el repositorio? |
 | --- | --- | --- |
+| `src/openings/lines.ts` | `node tools/openings.ts carpeta`, a mano y solo si cambia el catálogo | Sí |
 | `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalización», sin el panel | Sí |

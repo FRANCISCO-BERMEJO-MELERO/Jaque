@@ -6,7 +6,8 @@ import { addMark, createGame, describeResult, openGame, resign, undoCount, updat
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
-import type { Color, Move, PieceType, Square } from '../rules/index.ts';
+import type { Color, Move, PieceType, Promotion, Square } from '../rules/index.ts';
+import type { Catalog } from '../openings/catalog.ts';
 import { drillsOf } from '../review/drills.ts';
 import { Reviewer, worstMoves } from '../review/review.ts';
 import type { Mark, Verdict } from '../review/review.ts';
@@ -14,11 +15,13 @@ import type { ArenaName } from '../scene/arenas.ts';
 import { flatSymbols } from '../scene/flat.ts';
 import { Renderer } from '../scene/renderer.ts';
 import { Stage, calm } from '../scene/stage.ts';
+import { bookHtml, frameHtml, view } from './explorer.ts';
 import { DrillLesson } from './lessons.ts';
 import type { Lesson, Table } from './lessons.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
 import { PIECE_NAMES, diagramHtml, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
+import { PracticeLesson } from './practice.ts';
 import { PANELS, TABS, remember, settings } from './settings.ts';
 import type { Settings, Tab } from './settings.ts';
 
@@ -303,6 +306,8 @@ async function review(): Promise<void> {
   const current = new AbortController();
   judging = current;
   const reviewer = new Reviewer(engine, game, saved.startFen, current.signal);
+  // Sin catálogo se repasa igual: solo falta el nombre de la apertura.
+  void loadCatalog().then(() => { if (replay !== null) drawNote(); }, () => {});
   try {
     for (let ply = 0; ply < game.moves.length; ply++) {
       if (saved.marks?.[ply]) continue;
@@ -347,6 +352,15 @@ function drawNote(): void {
     parts.push(`<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span><small>${nameOf(game, ply)}</small></h3><p>${mark.comment}</p>`);
   } else if (ply < 0) parts.push(`<p>${reviewing ? 'Avanza para ver la valoración de cada jugada.' : 'Aquí saldrá la valoración de cada jugada tuya.'}</p>`);
   else parts.push(`<p>${judging ? 'Valorando la jugada…' : 'Esta jugada está sin valorar.'}</p>`);
+
+  if (reviewing && catalog) {
+    if (replay === 0) parts.push(`<p class="book">${describeOpening(game)}</p>`);
+    else {
+      const { openings, plies } = catalog.recognise(game.positions.slice(0, replay! + 1));
+      const name = openings.at(-1)?.name;
+      if (name && plies >= replay! - 1) parts.push(`<p class="book">${plies === replay ? name : `Aquí se sale del catálogo: ${name}`}</p>`);
+    }
+  }
 
   const buttons: string[] = [];
   if (!reviewing) buttons.push('<button type="button" data-go="unrate">Dejar de valorar</button>');
@@ -493,6 +507,80 @@ async function drill(after?: string): Promise<void> {
   }));
 }
 
+// Aperturas
+
+/** El catálogo pesa y casi nunca hace falta al empezar: se carga la primera vez que se usa. */
+let catalog: Catalog | null = null;
+async function loadCatalog(): Promise<Catalog> {
+  if (!catalog) {
+    const [{ Catalog: Book }, { default: lines }] = await Promise.all([import('../openings/catalog.ts'), import('../openings/lines.ts')]);
+    catalog ??= new Book(lines);
+  }
+  return catalog;
+}
+
+async function showOpenings(): Promise<void> {
+  leave();
+  saved = null;
+  stage.active = false;
+  show('openings');
+  paint(view.game, 'w', 'Apertura');
+  drawer('Aperturas', '<p>Abriendo el catálogo…</p>');
+  try {
+    await loadCatalog();
+  } catch {
+    if (screen === 'openings') drawer('Aperturas', '<p>No se ha podido abrir el catálogo. Comprueba la conexión y vuelve a entrar.</p>');
+    return;
+  }
+  if (screen !== 'openings') return;
+  drawer('Aperturas', frameHtml());
+  renderBook();
+}
+
+function renderBook(): void {
+  find('book').innerHTML = bookHtml(catalog!);
+  paint(view.game, 'w', 'Apertura');
+}
+
+function explore(next: Game): void {
+  view.game = next;
+  view.query = '';
+  find<HTMLInputElement>('search').value = '';
+  renderBook();
+  find('drawer').scrollTop = 0;
+  // El botón pulsado ya no existe: el foco pasa a la jugada en la que se está.
+  find('book').querySelector<HTMLElement>('.steps [aria-current]')?.focus({ preventScroll: true });
+}
+
+function practiseLine(color: Color): void {
+  const line = view.game.notation('en');
+  // Con negras hace falta al menos una jugada suya: si no la hay, se sigue la línea más corta.
+  const full = color === 'b' && line.length < 2 ? [...line, ...catalog!.rest(view.game.position)] : line;
+  void teach(new PracticeLesson({
+    catalog: catalog!, line: full, color, guided: true,
+    sayMark: (mark) => `<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span></h3><p>${mark.comment}</p>`,
+    onContinue: (played) => {
+      const start = createGame(againstMachine(color));
+      enter(updateGame(start, played), false);
+      void store();
+    },
+    onLeave: () => void showOpenings(),
+  }));
+}
+
+function againstMachine(color: Color): NewGame {
+  const { level, rated } = settings;
+  return { mode: 'rival', color, level: isLevel(level) ? level : 2, rated, names: { [color]: 'Tú', [opposite(color)]: 'Stockfish' } as Record<Color, string> };
+}
+
+/** Qué apertura se jugó y dónde se dejó el catálogo. */
+function describeOpening(one: Game): string {
+  const { openings, plies } = catalog!.recognise(one.positions);
+  const name = openings.at(-1)?.name;
+  if (!name) return '';
+  return plies < one.moves.length ? `${name}. Fuera del catálogo en ${nameOf(one, plies)}` : name;
+}
+
 // Repetición
 
 let playing = 0;
@@ -624,7 +712,7 @@ function announce(square: Square): void {
 
 // Pantallas
 
-type Screen = 'menu' | 'games' | 'settings' | 'play';
+type Screen = 'menu' | 'games' | 'openings' | 'settings' | 'play';
 let screen: Screen = 'menu';
 let tab: Tab = 'escenarios';
 
@@ -632,8 +720,8 @@ function show(next: Screen): void {
   screen = next;
   document.body.dataset.screen = next;
   if (next !== 'play') stop();
-  // En estas dos el diagrama ocupa el sitio del tablero.
-  stage.resting = next === 'menu' || next === 'games';
+  // En estas el diagrama ocupa el sitio del tablero.
+  stage.resting = next === 'menu' || next === 'games' || next === 'openings';
   find('drawer').hidden = next === 'play' || next === 'menu';
   if (next === 'menu' || next === 'play') find('drawer').replaceChildren();
 }
@@ -660,9 +748,13 @@ function picture(one?: SavedGame): void {
   try {
     if (one) current = openGame(one);
   } catch { /* Una partida dañada se queda en la posición inicial. */ }
+  paint(current, near, one ? `Partida de ${one.names.w} contra ${one.names.b}` : 'Posición inicial');
+}
+
+function paint(current: Game, near: Color, title: string): void {
   const box = find('diagram');
   box.innerHTML = `<div>${diagramHtml(current.position, current.moves.at(-1), near)}</div>`;
-  box.ariaLabel = one ? `Partida de ${one.names.w} contra ${one.names.b}` : 'Posición inicial';
+  box.ariaLabel = title;
 }
 
 /** A quién le toca, o nada si la partida está dañada. */
@@ -808,9 +900,21 @@ async function showGames(): Promise<void> {
     : `<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
         <span class="score ${outcome(one)}">${points(one)}</span>
         <span class="names"><small>Blancas</small><b>${escape(one.names.w)}</b><small>Negras</small><b>${escape(one.names.b)}</b></span>
-        <span class="line">${opening(one)}</span>
+        <span class="line">${opening(one)}</span><span class="book" data-book="${one.id}"></span>
         <small>${one.result ? `${capital(describeResult(one.result, one.names).detail)}. ` : ''}${when(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
         <button type="button" data-delete="${one.id}" aria-label="Borrar la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">${iconHtml('trash')}</button></li>`).join('')}</ul>`);
+  try {
+    await loadCatalog();
+  } catch {
+    return;
+  }
+  for (const box of find('drawer').querySelectorAll<HTMLElement>('[data-book]')) {
+    const one = listed.find(({ id }) => id === box.dataset.book);
+    try {
+      // Ninguna línea del catálogo pasa de 36 medias jugadas.
+      if (one) box.textContent = describeOpening(Game.replay(one.moves.slice(0, 40), one.startFen));
+    } catch { /* Una partida dañada se queda sin nombre. */ }
+  }
 }
 
 function showSettings(): void {
@@ -850,7 +954,7 @@ async function openSaved(id: string): Promise<void> {
 
 function listen(): void {
   const actions: Record<string, () => void> = {
-    games: () => void showGames(), drills: () => void drill(), settings: showSettings, back,
+    games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), settings: showSettings, back,
     resume: () => void openSaved(find('resume').dataset.id!),
     menu: home,
     undo, hint: () => void help(), resign: () => void giveUp('resign'), draw: () => void giveUp('draw'),
@@ -872,7 +976,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-tab],[data-set],[data-act]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-tab],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -880,7 +984,17 @@ function listen(): void {
       void seek(Math.round((event.clientX - left) / width * game.moves.length));
     }
     if (!target) return;
-    const { go, at, open, delete: gone, tab: nextTab, set, act } = target.dataset;
+    const { go, at, open, delete: gone, tab: nextTab, set, act, next, step, line: row, first, practice } = target.dataset;
+    if (next) {
+      const [from, to, promotion] = next.split(' ');
+      const grown = Game.replay(view.game.notation('en'));
+      grown.play({ from: Number(from), to: Number(to), ...(promotion && { promotion: promotion as Promotion }) });
+      explore(grown);
+    } else if (step) explore(Game.replay(view.game.notation('en').slice(0, Number(step))));
+    else if (row) explore(Game.replay(catalog!.openings[Number(row)]!.moves));
+    else if (practice) practiseLine(practice as Color);
+    else if (first !== undefined) { view.first = first; renderBook(); }
+    else if (target.matches('[data-sound]')) { view.sound = !view.sound; renderBook(); }
     if (act) void lesson?.act(act);
     if (go) actions[go]?.();
     else if (at) { stop(); void seek(Number(at)); }
@@ -918,6 +1032,11 @@ function listen(): void {
       if (find('resume').hidden) picture();
     }
   });
+  document.addEventListener('input', ({ target }) => {
+    if ((target as HTMLElement).id !== 'search') return;
+    view.query = (target as HTMLInputElement).value;
+    renderBook();
+  });
   // En «Mis partidas», el diagrama enseña la que se señala.
   for (const event of ['pointerover', 'focusin'] as const) document.addEventListener(event, ({ target }) => {
     const id = screen === 'games' ? (target as HTMLElement).closest?.<HTMLElement>('[data-open]')?.dataset.open : undefined;
@@ -940,7 +1059,7 @@ function listen(): void {
       const { level, side } = settings;
       if (!isLevel(level)) return;
       const color: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
-      begin({ mode: 'rival', color, level, rated: settings.rated, names: { [color]: 'Tú', [opposite(color)]: 'Stockfish' } as Record<Color, string> });
+      begin(againstMachine(color));
     }
   });
   document.addEventListener('keydown', (event) => {

@@ -15,6 +15,8 @@ export interface Mark {
   readonly loss: number;
   /** La jugada que había que hacer, en notación UCI. Falta si se hizo. */
   readonly best?: string;
+  /** La respuesta que castiga una jugada mala, en notación UCI. */
+  readonly reply?: string;
 }
 
 /** Desde cuántos puntos perdidos se pasa a cada categoría. */
@@ -31,6 +33,8 @@ export function winChance(score: Score): number {
 
 export const verdictOf = (loss: number): Verdict =>
   (loss < LIMITS.good ? 'excellent' : loss < LIMITS.inaccuracy ? 'good' : loss < LIMITS.mistake ? 'inaccuracy' : loss < LIMITS.blunder ? 'mistake' : 'blunder');
+
+export const isBad = (verdict: Verdict): boolean => verdict === 'inaccuracy' || verdict === 'mistake' || verdict === 'blunder';
 
 /** Copia de una partida: lo que se juegue o deshaga después no afecta a la valoración en marcha. */
 interface Snapshot { readonly startFen: string; readonly moves: readonly Move[]; readonly positions: readonly Position[]; readonly end: Game['status'] }
@@ -114,6 +118,7 @@ export class Reviewer {
       chance: Math.round(position.turn === 'w' ? 100 - reply.chance : reply.chance),
       loss: Math.round(loss),
       ...(best && !same && !doubtful ? { best: toUci(best) } : {}),
+      ...(reply.line[0] && isBad(verdict) ? { reply: toUci(reply.line[0]) } : {}),
     };
   }
 }
