@@ -170,7 +170,11 @@ function explain(position: Position, move: Move, verdict: Verdict, best: readonl
   }
   if (secret) return whyBad(position, move, [], reply) ?? 'Había algo mejor.';
   const reason = whyBad(position, move, best, reply);
-  return [reason, reason?.includes(other) ? '' : `Era mejor ${other}.`].filter(Boolean).join(' ');
+  // Estos motivos ya dicen cuál era la buena.
+  const named = reason !== null && /^Había mate|^Se escapa|ganaba material/.test(reason);
+  // Sin un motivo que se vea en el tablero, al menos qué la castiga.
+  const punished = reason === null && reply[0] && (verdict === 'mistake' || verdict === 'blunder') ? `La respuesta que la castiga es ${toSan(applyMove(position, move), reply[0], 'es')}.` : '';
+  return [reason, named ? '' : `Era mejor ${other}.`, punished].filter(Boolean).join(' ');
 }
 
 /** Los errores que más costaron a un color, o a los dos: como mucho tres, en el orden de la partida. */

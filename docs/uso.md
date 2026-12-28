@@ -60,7 +60,7 @@ Actívala antes de empezar contra la máquina. Cada jugada tuya recibe su nota a
 | · | Dudosa: dos análisis no coinciden y no se valora |
 | – | Sin nota: la partida ya estaba decidida, o no había otra jugada legal |
 
-El comentario solo da un motivo cuando se ve en el tablero, como una pieza sin defensa o un ataque doble. Si no, dice qué jugada era mejor. Con **Deshacer** puedes probar otra.
+El comentario solo da un motivo cuando se ve en el tablero, como una pieza sin defensa, un ataque doble o material que se pierde unas jugadas después. Si no, dice qué jugada era mejor y qué respuesta castiga la tuya. Con **Deshacer** puedes probar otra.
 
 ## Ejercicios
 

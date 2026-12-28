@@ -44,6 +44,21 @@ test('cada motivo de una jugada mala se ve en el tablero', () => {
   assert.equal(bad('3qk3/8/5b2/8/8/8/3N4/3K3R w - - 0 1', 'h1h2', 'd1c2', 'f6c3 h2h8 c3h8'), null);
 });
 
+test('el material que se pierde o se deja de ganar unas jugadas después', () => {
+  // De partidas entre niveles, con las líneas de Stockfish, revisadas a mano.
+  const trapped = 'rnb1kb1r/1p3pp1/2pp1q1n/p3p2p/2N1P2P/8/PPPP1PPR/R1BQKBN1 w Qkq - 2 9';
+  assert.equal(bad(trapped, 'g1e2', 'd1f3 b8d7 f3f6 g7f6 c4e3 f6f5 e3f5 h6f5', 'h6g4 f2f4 g4h2 c4b6 f6h4 g2g3 h4d8 b6a8'), 'Pierde una torre: Cg4, f4 y Cxh2.');
+  assert.equal(bad('rnb1kb1r/1p3pp1/2pp1q1n/p3p2p/2N1P2P/8/PPPPNPPR/R1BQKB2 b Qkq - 3 9', 'c8d7', 'h6g4 g2g3 g4h2 f1g2 c8g4 d2d4 b8d7 d4d5', 'f2f3 d6d5 c4b6 a8a6 b6d7 b8d7'), 'Se escapa ganar una torre: Cg4, g3 y Cxh2.');
+  // Un cambio igualado no pierde nada, y si con la buena se perdía igual, tampoco es culpa suya.
+  assert.equal(bad('4k3/3p4/2n5/8/3N4/2P5/8/4K3 w - - 0 1', 'e1f1', 'e1e2 e8e7', 'c6d4 c3d4 e8e7 f1e2 e7d6 e2d3'), null);
+  assert.equal(bad(trapped, 'g1e2', 'a2a3 h6g4 f2f4 g4h2 d2d4 f6h4', 'h6g4 f2f4 g4h2 c4b6 f6h4 g2g3'), null);
+});
+
+test('sin motivo demostrable se dice qué castiga la jugada', async () => {
+  const { engine } = fakeEngine(({ moves }) => (moves.length ? cp(500, 'e7e5') : cp(100, 'd2d4')));
+  assert.equal((await new Reviewer(engine, afterE4(), START_FEN, never).judge(0)).comment, 'Era mejor d4. La respuesta que la castiga es e5.');
+});
+
 test('cada motivo lleva a su capítulo del curso', () => {
   const cases: readonly (readonly [chapter: string, ...Parameters<typeof bad>])[] = [
     ['parar', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2g4', 'e2e4', 'd8h4'],

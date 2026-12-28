@@ -165,7 +165,7 @@ Es preferible que el repaso calle a que corrija mal una jugada buena.
 
 Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de medio minuto. El resultado se guarda con la partida. En una prueba con 240 jugadas simuladas, sin el paso 3, Stockfish ligero detectó 24 de 35 errores graves y no tachó de grave ninguna de las 151 jugadas buenas. El árbitro fue la versión completa de Stockfish, así que la prueba le favorece.
 
-**Explicaciones con reglas propias.** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
+**Explicaciones con reglas propias.** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable, material que se pierde o se deja de ganar unas jugadas después y rey expuesto. Si ninguno encaja, se dice cuál era la mejor jugada y qué respuesta castiga la mala, sin inventar una razón. En 180 errores de partidas entre niveles, 55 llevan motivo; los demás suelen ser de posición.
 
 **Valoración de cada jugada.** Al practicar y al revisar, cada jugada se valora, también las buenas, y lleva comentarios.
 
