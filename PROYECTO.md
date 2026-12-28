@@ -224,7 +224,7 @@ Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openin
 
 Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha.
 
-**Repertorio inicial de fichas:** Italiana, defensa con 1… e5 y gambito de dama rehusado, más fichas breves contra la Siciliana, la Francesa y la Caro-Kann.
+**Fichas:** dieciséis. Con blancas: italiana, española, escocesa, Londres y gambito de dama aceptado, y contra la siciliana, la francesa, la Caro-Kann, la escandinava, la Petrov, la eslava y la india de rey. Con negras: 1… e5, gambito de dama rehusado, nimzoindia y contra el gambito de rey.
 
 **Repaso espaciado:** las líneas acertadas vuelven a los 1, 3, 7 y 21 días. Si se falla una, vuelve al primer plazo. Solo entran las que Fran añada. Falla quien pide una pista, juega una mala o se sale dos veces de la línea.
 
