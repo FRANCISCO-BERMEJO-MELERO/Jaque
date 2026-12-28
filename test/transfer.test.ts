@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createGame, resign } from '../src/games/record.ts';
 import type { SavedGame } from '../src/games/record.ts';
 import { allToPgn, merge, readBackup, toBackup, toPgn } from '../src/games/transfer.ts';
+import { EMPTY, addLines, passEnding } from '../src/games/study.ts';
 import type { Mark } from '../src/review/review.ts';
 import { parsePgn } from '../src/rules/index.ts';
 
@@ -20,7 +21,7 @@ test('una partida abandonada se exporta con su resultado, y todas en un fichero'
 
 test('la copia sobrevive a la ida y la vuelta, e importarla dos veces no cambia nada', () => {
   const games = [one('a', 'e4 e5', { result: resign('b'), marks: [mark, null], solved: [0], rated: true }), one('b', 'd4')];
-  const { games: read, damaged } = readBackup(toBackup(games));
+  const { games: read, damaged } = readBackup(toBackup(games, EMPTY));
   assert.deepEqual([read, damaged], [games, 0]);
   const first = merge([], read);
   assert.deepEqual([first.added, first.changed.length], [2, 2]);
@@ -37,6 +38,10 @@ test('al juntar manda la partida que llegó más lejos y no se pierde lo repasad
 });
 
 test('no se acepta cualquier cosa', () => {
+  // Las copias anteriores no traían lo estudiado.
+  assert.deepEqual(readBackup('{"app":"jaque","version":1,"games":[]}').study, EMPTY);
+  const study = passEnding(addLines(EMPTY, [{ moves: ['e4', 'e5'], color: 'b' }], '2026-01-01'), 'dama', 8);
+  assert.deepEqual(readBackup(toBackup([], study)).study, study);
   assert.throws(() => readBackup('hola'), /no es una copia/);
   assert.throws(() => readBackup('{"app":"otra","games":[]}'), /no es una copia/);
   assert.throws(() => readBackup('{"app":"jaque","version":9,"games":[]}'), /otra versión/);

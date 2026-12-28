@@ -544,6 +544,13 @@ export class Stage {
     if (run === this.#run) this.#rush = this.#filming = false;
   }
 
+  /** Pone la cámara detrás de un color, sin recorrido. */
+  face(color: Color): void {
+    this.#seat = color;
+    this.orbit = false;
+    this.#shot = { ...this.#seated() };
+  }
+
   /** Entrada de una partida: la cámara baja desde lejos hasta su sitio. */
   async arrive(color: Color): Promise<void> {
     this.#seat = color;

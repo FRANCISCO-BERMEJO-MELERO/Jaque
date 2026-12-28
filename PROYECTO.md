@@ -19,7 +19,7 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 
 ## 2. Funcionalidades por bloques
 
-Cada bloque se termina, se prueba y se usa antes de empezar el siguiente. El reparto de los bloques 2 y 3 es una propuesta **[sin confirmar]**.
+Cada bloque se termina, se prueba y se usa antes de empezar el siguiente.
 
 ### Bloque 1: jugar y guardar
 
@@ -63,7 +63,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). De las aperturas (sección 7) están hechos los modos de ver y practicar; faltan las fichas de estudio y el repaso espaciado, que están sin confirmar. Del bloque 3 está hecho exportar e importar las partidas.
+Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
 
 ## 4. Decisiones técnicas
 
@@ -189,9 +189,9 @@ Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openin
 
 Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha.
 
-**Repertorio inicial de fichas [sin confirmar]:** Italiana, defensa con 1… e5 y gambito de dama rehusado, más fichas breves contra la Siciliana, la Francesa y la Caro-Kann.
+**Repertorio inicial de fichas:** Italiana, defensa con 1… e5 y gambito de dama rehusado, más fichas breves contra la Siciliana, la Francesa y la Caro-Kann.
 
-**Repaso espaciado [sin confirmar]:** las líneas acertadas vuelven a los 1, 3, 7 y 21 días. Si se falla una, vuelve al primer plazo. Solo entran las que Fran añada.
+**Repaso espaciado:** las líneas acertadas vuelven a los 1, 3, 7 y 21 días. Si se falla una, vuelve al primer plazo. Solo entran las que Fran añada. Falla quien pide una pista, juega una mala o se sale dos veces de la línea.
 
 ### Salirse de la línea no es equivocarse
 
@@ -207,9 +207,10 @@ Cada partida guardada indica qué apertura se jugó y en qué jugada se salió d
 
 ## 8. Bloque 3
 
-- **Finales básicos y progreso:** sin diseñar todavía.
+- **Finales básicos:** mate con dos torres, con dama y con torre, coronar un peón y aguantar tablas contra un peón, con tres posiciones cada uno. La máquina juega la mejor defensa y se avisa en cuanto se escapa el resultado. Superarlo con pistas no cuenta.
+- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, ejercicios resueltos, finales superados y líneas en repaso. Solo cuentan las partidas contra la máquina desde la posición inicial.
 - **Exportar:** una partida o todas en PGN, el formato de Lichess y Chess.com.
-- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas.
+- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los finales y el repaso de aperturas.
 
 ## 9. Más adelante: motor propio
 
@@ -219,6 +220,5 @@ El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor
 
 ## 10. Preguntas abiertas
 
-1. ¿Encaja el repertorio inicial de aperturas?
-2. Fran pidió «una sección donde pueda ver todas las partidas que he hecho, las…» y el mensaje se cortó. ¿Qué más quería ahí?
-3. ¿Dónde se desplegará? Hace falta una dirección con HTTPS para instalarla en el móvil. Conviene elegir un alojamiento gratuito al acabar el bloque 1.
+1. Fran pidió «una sección donde pueda ver todas las partidas que he hecho, las…» y el mensaje se cortó. ¿Qué más quería ahí?
+2. ¿Dónde se desplegará? Hace falta una dirección con HTTPS para instalarla en el móvil. De momento, Fran no quiere publicarla.
