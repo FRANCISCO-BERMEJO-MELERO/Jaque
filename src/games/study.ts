@@ -107,9 +107,9 @@ export function readStudy(value: unknown): Study {
   const marks = (Array.isArray(learned) ? learned : []).filter((key): key is string => typeof key === 'string' && /^(family|variant|line)( [\w+#=-]{2,7})+$/.test(key));
   const won = Object.entries(typeof challenges === 'object' && challenges !== null ? challenges : {}).filter(([id, stars]) => /^\w{5}$/.test(id) && [1, 2, 3].includes(stars));
   const { lessons, chapters } = (typeof course === 'object' && course !== null ? course : {}) as Record<string, unknown>;
-  const done = (Array.isArray(lessons) ? lessons : []).filter((key): key is string => typeof key === 'string' && /^[a-z]{1,20}-\d$/.test(key));
+  const done = (Array.isArray(lessons) ? lessons : []).filter((key): key is string => typeof key === 'string' && /^[a-z\d-]{1,24}-\d$/.test(key));
   const passedChapters = Object.entries(typeof chapters === 'object' && chapters !== null ? chapters : {})
-    .filter(([id, one]) => /^[a-z]{1,20}$/.test(id) && typeof one === 'object' && one !== null && isPlan(one as Record<string, unknown>))
+    .filter(([id, one]) => /^[a-z\d-]{1,24}$/.test(id) && typeof one === 'object' && one !== null && isPlan(one as Record<string, unknown>))
     .map(([id, { step, due, seen }]) => [id, { step, due, seen }]);
   return { course: { lessons: [...new Set(done)], chapters: Object.fromEntries(passedChapters) as Record<string, ChapterStudy> }, lines: [...read.values()], endings: Object.fromEntries(passed) as Record<string, number>, learned: [...new Set(marks)], challenges: Object.fromEntries(won) as Record<string, number> };
 }

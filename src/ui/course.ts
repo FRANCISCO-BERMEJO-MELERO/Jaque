@@ -1,4 +1,4 @@
-import { BASE, CHAPTERS, COLUMNS, SLIPS, basePassed, isPassed, isReady, isUnlocked, lessonKey, matches, pawnRow, wayOn } from '../course/course.ts';
+import { BASE, CHAPTERS, COLUMNS, SLIPS, basePassed, isPassed, isUnlocked, lessonKey, matches, pawnRow, wayOn } from '../course/course.ts';
 import type { Chapter, Demo, Learnt, Task } from '../course/course.ts';
 import { parseFen, parseSquare, sameMove } from '../rules/index.ts';
 import type { Color, Move, Square } from '../rules/index.ts';
@@ -227,22 +227,23 @@ export function runRound({ title, demo, tasks, helped, exam, onEnd, onLeave, tea
 
 const placeOf = ({ column, row }: Chapter): string => (row === 0 ? 'Lo básico' : `${COLUMNS[column]}, fila ${row + 1}`);
 
-/** Lo que se cuenta de la casilla elegida. */
-export function panelHtml(learnt: Learnt, one: Chapter, due: number): string {
+/** Lo que se cuenta de la casilla elegida. `faults`: errores de ese tema en las partidas propias. */
+export function panelHtml(learnt: Learnt, one: Chapter, due: number, faults: number): string {
   const [open, passed, base] = [isUnlocked(learnt, one), isPassed(learnt, one), basePassed(learnt)];
   const done = one.lessons.map((_, i) => learnt.lessons.includes(lessonKey(one, i)));
   const next = done.indexOf(false);
   const rows = one.lessons.map(({ name }, i) =>
     `<button type="button" class="row" data-lesson="${i}" ${open ? '' : 'disabled'}><b>${name}</b>${done[i] ? '<small>Hecha</small>' : ''}</button>`).join('')
     + `<button type="button" class="row" data-lesson="exam" ${open ? '' : 'disabled'}><b>Examen</b><small>${passed ? 'Aprobado' : `${one.exam.length} posiciones`}</small></button>`;
-  const why = !isReady(one) ? 'En preparación.' : open ? '' : !base ? 'Se abre al aprobar toda la primera fila.' : `Se abre al aprobar «${CHAPTERS[(one.row - 1) * 8 + one.column]!.name}».`;
-  const start = open && isReady(one) && !passed
+  const why = open ? '' : !base ? 'Se abre al aprobar toda la primera fila.' : `Se abre al aprobar «${CHAPTERS[(one.row - 1) * 8 + one.column]!.name}».`;
+  const start = open && !passed
     ? `<button type="button" class="primary" data-lesson="${next < 0 ? 'exam' : next}">${next < 0 ? 'Hacer el examen' : next === 0 ? 'Empezar' : 'Seguir'}</button>` : '';
+  const own = faults > 0 ? `<p>En tus partidas: ${faults} ${faults === 1 ? 'error' : 'errores'} de este tema.</p>` : '';
   const extra = [
     due > 0 ? `<button type="button" class="link" data-go="revise">Repasar lo de hoy (${due})</button>` : '',
     base ? '' : '<button type="button" class="link" data-go="skip">Ya sé mover: hacer la prueba</button>',
   ].join('');
-  return `<p class="where">${placeOf(one)}</p><h3>${one.name}</h3>${why ? `<p>${why}</p>` : ''}${start}${isReady(one) ? `<div class="list">${rows}</div>` : ''}${extra ? `<div class="extra">${extra}</div>` : ''}`;
+  return `<p class="where">${placeOf(one)}</p><h3>${one.name}</h3>${why ? `<p>${why}</p>` : ''}${own}${start}<div class="list">${rows}</div>${extra ? `<div class="extra">${extra}</div>` : ''}`;
 }
 
 /** El tablero de 64 capítulos. Cada columna tiene un peón, que está en el primero sin aprobar. */
@@ -257,8 +258,8 @@ export function atlasHtml(learnt: Learnt, selected: number): string {
     const sign = one.row === 0 ? BASE[one.column]!.sign : '';
     const drawing = sign === '' ? (Math.min(pawn, 7) === one.row ? `<span class="pawn">${figureHtml(pawn === 8 ? 'q' : 'p', 'w')}</span>` : '')
       : sign === '#' || sign === '0-0' ? `<b>${sign}</b>` : shadeHtml(sign);
-    const state = passed ? 'aprobado' : !isReady(one) ? 'en preparación' : !isUnlocked(learnt, one) ? 'cerrado' : `${done} de ${one.lessons.length} lecciones`;
-    return `<button type="button" class="${isReady(one) ? 'ready' : ''}${isUnlocked(learnt, one) ? '' : ' shut'}" data-square="${at}" style="--done:${Math.round(done / parts * 100)}%" tabindex="${at === selected ? 0 : -1}" ${at === selected ? 'aria-current="true"' : ''} aria-label="${one.name}. ${placeOf(one)}, ${state}">${drawing}</button>`;
+    const state = passed ? 'aprobado' : !isUnlocked(learnt, one) ? 'cerrado' : `${done} de ${one.lessons.length} lecciones`;
+    return `<button type="button" class="${isUnlocked(learnt, one) ? '' : 'shut'}" data-square="${at}" style="--done:${Math.round(done / parts * 100)}%" tabindex="${at === selected ? 0 : -1}" ${at === selected ? 'aria-current="true"' : ''} aria-label="${one.name}. ${placeOf(one)}, ${state}">${drawing}</button>`;
   }).join('');
   return `<div class="squares" role="group" aria-label="Los 64 capítulos">${squares}</div><div class="files" aria-hidden="true">${COLUMNS.map((name) => `<span>${name}</span>`).join('')}</div>`;
 }

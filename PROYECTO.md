@@ -66,7 +66,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas, los ejercicios, los retos y dos partes del curso (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
+Del bloque 2 están hechos la valoración de las jugadas, los ejercicios, los retos y el curso (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
 
 ## 4. Decisiones técnicas
 
@@ -200,9 +200,10 @@ El índice es un tablero: 64 casillas, 64 capítulos. La primera fila es cómo s
 - El examen no dice qué buscar ni da pistas, y permite un fallo. Se puede hacer sin pasar por las lecciones.
 - Las columnas se abren al aprobar la primera fila, entera o con una prueba de ocho posiciones.
 - Los capítulos aprobados vuelven a los 1, 3, 7 y 21 días, como las líneas de aperturas.
-- Las posiciones de táctica salen de la base de Lichess, y cada lección comprueba su motivo en el tablero. Las demás, y todas las demostraciones, se escriben a mano. Las de táctica se comprueban con Stockfish.
+- Las posiciones salen de la base de Lichess, y cada lección comprueba su motivo en el tablero. Las de los finales exactos, las fortalezas y los ahogados se buscan con una tabla de finales. La primera fila y todas las demostraciones se escriben a mano, y las de las columnas se comprueban con Stockfish.
+- Al revisar una partida, cada error lleva al capítulo que trata de él, y el capítulo dice cuántos errores de ese tema hay en las partidas propias.
 
-Están escritas la primera fila y la columna de táctica. El resto sale como «en preparación» y se hace por partes: son preferibles pocos capítulos buenos a muchos flojos. Los títulos que faltan son una propuesta **[sin confirmar]**.
+Están escritos los 64 capítulos. En peones, figuras y estrategia, la posición tiene el rasgo que se enseña y una sola jugada buena, pero a menudo la razón última es táctica. Falta comprobar jugando si la dificultad y el ritmo son los adecuados.
 
 ## 7. Bloque 2: aperturas
 
@@ -251,7 +252,14 @@ Cada partida guardada indica qué apertura se jugó y en qué jugada se salió d
 
 Sustituirá a Stockfish en todo: rival, pistas y repaso. Al terminar, Stockfish se retira del proyecto. Para que el cambio sea sencillo, el resto del código no debe depender de detalles de Stockfish: todo lo suyo se queda en `src/engine/`.
 
-El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor propio cumpla el criterio de la sección 6. Un prototipo en JavaScript recorrió unos 2 millones de posiciones por segundo en un servidor. En la prueba de la sección 6 detectó 16 de 35 errores graves: lo que hay que mejorar es cómo valora la posición, sobre todo la seguridad del rey.
+El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor propio cumpla el criterio de la sección 6.
+
+Hay una primera versión en la rama `feat/motor-propio`, sin conectar a la aplicación. Entiende las mismas órdenes que Stockfish, así que cambiar uno por otro es cambiar el worker. Aún no cumple, medido en 560 jugadas de partidas entre niveles con Stockfish completo como árbitro:
+
+- Señala como graves 5 de 388 jugadas buenas (1,3 %), y el límite es menos del 1 %.
+- De 33 errores graves ve 10 como graves y 11 como errores. En las 280 primeras jugadas, con 22 graves, vio 5 y Stockfish ligero, 14.
+- Con el doble de tiempo mejora, pero no alcanza a Stockfish ligero: lo que hay que mejorar es cómo valora la posición, sobre todo la seguridad del rey.
+- Para jugar sí tiene nivel: ganó las ocho partidas de prueba contra los niveles 3 y 4.
 
 ## 10. Preguntas abiertas
 

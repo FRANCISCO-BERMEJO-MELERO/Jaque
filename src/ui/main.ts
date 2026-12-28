@@ -13,10 +13,11 @@ import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from
 import type { Color, Move, PieceType, Square } from '../rules/index.ts';
 import type { Catalog } from '../openings/catalog.ts';
 import { CHALLENGES, PER_WORLD, WORLDS, currentOf, worldOf } from '../challenges/challenges.ts';
-import { CHAPTERS, HELPED, SLIPS, basePassed, chapterOf, isPassed, isReady, lessonKey, nextChapter, pawnRow, reviewTasks, skipTasks } from '../course/course.ts';
+import { CHAPTERS, HELPED, SLIPS, basePassed, chapterOf, isPassed, lessonKey, nextChapter, pawnRow, reviewTasks, skipTasks } from '../course/course.ts';
 import { ENDINGS } from '../endings/endings.ts';
 import { drillsOf } from '../review/drills.ts';
 import { Reviewer, worstMoves } from '../review/review.ts';
+import { faultsOf, topicOf } from '../review/topics.ts';
 import type { Mark, Verdict } from '../review/review.ts';
 import { Board, calm } from '../board/board.ts';
 import { symbols } from '../board/drawings.ts';
@@ -338,13 +339,16 @@ function drawNote(): void {
   else {
     const failed = mark && (mark.verdict === 'inaccuracy' || mark.verdict === 'mistake' || mark.verdict === 'blunder');
     if (failed && mode === 'rival' && turnOf(ply) === color) buttons.push('<button type="button" data-go="retry">Reintentar</button>');
+    const topic = failed && (mode === 'duo' || turnOf(ply) === color) ? topicOf(mark.comment) : undefined;
+    if (topic) buttons.push(`<button type="button" data-study="${topic}">Estudiarlo: ${chapterOf(topic)!.name}</button>`);
     if (!judging) {
       const worst = worstMoves(marks, turnOf, mode === 'duo' ? null : color);
       if (worst.length > 0) parts.push(`<p class="worst"><span>Lo que más costó:</span> ${worst.map((at) => `<button type="button" data-at="${at + 1}" ${at === ply ? 'aria-current="true"' : ''}>${nameOf(game, at)}</button>`).join('')}</p>`);
       else if (marks.length > 0 && marks.every(Boolean)) parts.push('<p class="worst">Sin errores que destacar.</p>');
     }
   }
-  if (buttons.length > 0) parts.push(`<div>${buttons.join('')}</div>`);
+  // Justo tras el comentario: más abajo no se verían sin desplazarse.
+  if (buttons.length > 0) parts.splice(1, 0, `<div>${buttons.join('')}</div>`);
   write(find('verdict'), parts.join(''));
 
   const chart = find('chart');
@@ -688,7 +692,7 @@ function showCourse(risen?: number): void {
 }
 
 function drawCourse(): void {
-  body().querySelector('.panel')!.innerHTML = panelHtml(study.course, CHAPTERS[square!]!, dueNow().length);
+  body().querySelector('.panel')!.innerHTML = panelHtml(study.course, CHAPTERS[square!]!, dueNow().length, lobby.faults[CHAPTERS[square!]!.id] ?? 0);
   body().querySelector('.atlas')!.innerHTML = atlasHtml(study.course, square!);
 }
 
@@ -731,10 +735,10 @@ function startLesson(which: number | 'exam'): void {
   });
 }
 
-/** Tras aprobar, el siguiente de su columna; si aún no está escrito, lo primero que quede. */
+/** Tras aprobar, el siguiente de su columna; si era el último, lo primero que quede. */
 function nextOf(one: typeof CHAPTERS[number]): typeof one {
   const above = CHAPTERS[(one.row + 1) * 8 + one.column];
-  return one.row > 0 && above && isReady(above) ? above : nextChapter(study.course) ?? one;
+  return one.row > 0 && above ? above : nextChapter(study.course) ?? one;
 }
 
 /** La prueba para saltarse la primera fila. */
@@ -1012,8 +1016,8 @@ function moverOf(one: SavedGame): Color | undefined {
   }
 }
 
-/** La partida a medias, si la hay, y los ejercicios que quedan. */
-let lobby: { open: SavedGame | null; pending: number } = { open: null, pending: 0 };
+/** La partida a medias, si la hay, los ejercicios que quedan y los errores propios de cada capítulo del curso. */
+let lobby: { open: SavedGame | null; pending: number; faults: Readonly<Record<string, number>> } = { open: null, pending: 0, faults: {} };
 
 async function openMenu(): Promise<void> {
   renderMenu();
@@ -1023,7 +1027,7 @@ async function openMenu(): Promise<void> {
   } catch { /* Sin partidas guardadas quedan las demás opciones. */ }
   const [latest] = games;
   const open = latest && !latest.result && latest.moves.length > 0 && moverOf(latest) ? latest : null;
-  lobby = { open, pending: drillsOf(games).filter(({ solved }) => !solved).length };
+  lobby = { open, pending: drillsOf(games).filter(({ solved }) => !solved).length, faults: faultsOf(games) };
   if (screen === 'menu') renderMenu();
 }
 
@@ -1259,7 +1263,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-learned],[data-tick],[data-pitfall],[data-forget],[data-ending],[data-challenge],[data-square],[data-lesson]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-learned],[data-tick],[data-pitfall],[data-forget],[data-ending],[data-challenge],[data-square],[data-lesson],[data-study]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -1278,6 +1282,10 @@ function listen(): void {
     if (practice) practiseLine(practice as Color);
     if (ending) practiseEnding(ending);
     if (challenge) tryChallenge(Number(challenge));
+    if (target.dataset.study) {
+      square = CHAPTERS.indexOf(chapterOf(target.dataset.study)!);
+      showCourse();
+    }
     if (target.dataset.square) pickSquare(Number(target.dataset.square));
     if (target.dataset.lesson) startLesson(target.dataset.lesson === 'exam' ? 'exam' : Number(target.dataset.lesson));
     if (forget) {

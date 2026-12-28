@@ -1,18 +1,5 @@
-import type { Content, CourseLesson, Demo, Task } from './course.ts';
-import { full } from './basics.ts';
-import positions from './positions.ts';
-
-/** Las posiciones de cada lección, y las de cada examen con la clave «capítulo-x». */
-const pools = new Map<string, Omit<Task, 'say'>[]>();
-for (const row of positions.split('\n')) {
-  const [key = '', , fen = '', moves = ''] = row.split('\t');
-  pools.set(key, [...(pools.get(key) ?? []), { fen, steps: moves.split(' ') }]);
-}
-const lesson = (name: string, say: string, fen: string, scenes: Demo['scenes']) => (key: string): CourseLesson =>
-  ({ name, demo: { fen: full(fen), scenes }, tasks: pools.get(key)!.map((one) => ({ ...one, say })) });
-const chapter = (id: string, ...lessons: readonly ((key: string) => CourseLesson)[]): Content => ({
-  id, lessons: lessons.map((one, i) => one(`${id}-${i + 1}`)), exam: pools.get(`${id}-x`)!.map((one) => ({ ...one, say: 'Encuentra la mejor jugada.' })),
-});
+import { chapter, lesson } from './build.ts';
+import type { Content } from './course.ts';
 
 /** La columna de táctica, de la segunda fila a la octava. Las jugadas de las demostraciones están comprobadas con Stockfish. */
 export const TACTICS: readonly Content[] = [
