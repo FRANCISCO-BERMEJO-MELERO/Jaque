@@ -41,14 +41,14 @@ fieldset { margin: 0; padding: 0; border: 0; }
 .figure, .shade { display: block; width: 100%; height: 100%; pointer-events: none; }
 
 /* Lo que se pulsa: el botón principal, en rojo, y los demás, subrayados. */
-button:where(.primary, .practice *, #verdict > div :not([data-go='unrate']), .answers *) { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.3rem 1.3rem 0.45rem; background: var(--red); color: #fff; font-weight: 900; font-size: 1.5rem; line-height: 1.05; letter-spacing: -0.03em; transition: transform 120ms ease; }
-button:where(.primary, .practice *, #verdict > div *, .answers *):active { transform: scale(0.96); }
+button:where(.primary, .practice :not(.link), #verdict > div :not([data-go='unrate']), .answers *) { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.3rem 1.3rem 0.45rem; background: var(--red); color: #fff; font-weight: 900; font-size: 1.5rem; line-height: 1.05; letter-spacing: -0.03em; transition: transform 120ms ease; }
+button:where(.primary, .practice :not(.link), #verdict > div *, .answers *):active { transform: scale(0.96); }
 button:where(#actions .live *, #exits *, .transfer *, #verdict > div * + *, [data-go='unrate'], .answers * + *, [data-go='branch'], .link) {
   display: inline-block; min-height: 2.6rem; padding: 0.35rem 0; background: none; color: inherit; font-weight: 600; font-size: 1.25rem; letter-spacing: 0;
   text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; transition: text-underline-offset 160ms ease;
 }
 @media (hover: hover) {
-  button:where(.primary, .practice *, #verdict > div > :first-child, .answers > :first-child):hover { background: #b32018; }
+  button:where(.primary, .practice :not(.link), #verdict > div > :first-child, .answers > :first-child):hover { background: #b32018; }
   button:where(#actions .live *, #exits *, .transfer *, #verdict > div * + *, [data-go='unrate'], .answers * + *, [data-go='branch'], .link):hover:not(:disabled) { text-underline-offset: 0.12em; }
 }
 button:disabled { opacity: 0.4; }
@@ -264,18 +264,34 @@ body:not([data-screen='play']) #play { display: none; }
 /* Aperturas */
 #search { width: 100%; height: 3rem; padding: 0 0.9rem; border: 0; border-radius: 0; background: var(--fg); color: var(--bg); }
 #search::placeholder { color: inherit; opacity: 0.65; }
-#book h3:first-child { margin-top: 1.4rem; }
 .filters, .steps, .practice { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0; }
 .filters button { min-height: 2.6rem; padding: 0 0.9rem; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 600; }
 .filters [aria-pressed='true'] { background: var(--fg); color: var(--bg); }
-.steps { align-items: center; gap: 0; }
-.steps span { margin-left: 0.5rem; color: var(--soft); }
+.steps { align-items: center; gap: 0; margin: 0.6rem 0; }
+.steps span { color: var(--soft); }
+.steps div + button { margin-right: 0.5rem; }
 .steps button { min-height: 2.4rem; padding: 0 0.45rem; font-weight: 600; }
-.steps :is([data-step='0'], [data-sheet]) { padding-left: 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+.practice .link { margin-right: 0.8rem; }
 .practice [data-practice='w'] { background: var(--paper); color: var(--ink); }
 .practice [data-practice='b'] { background: var(--ink); color: var(--paper); box-shadow: inset 0 0 0 3px var(--paper); }
-.next .choice { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: baseline; }
-.next .doubt { grid-column: 2; justify-self: start; }
+.body h4 { margin: 1.3rem 0 0.5rem; font-size: 1.05rem; font-weight: 600; color: var(--soft); }
+.count { color: var(--soft); }
+#book h3 { margin: 0.5rem 0 0.4rem; font-size: 2.5rem; padding-bottom: 0.06em; }
+#book dd { font-size: 1.2rem; line-height: 1.4; }
+#book .lead { font-size: 1.3rem; line-height: 1.4; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin-top: 0.9rem; }
+.crumbs button { min-height: 2.6rem; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
+/* Una sola fila que se desliza: si no, las jugadas tapan las variantes. */
+.next { display: flex; gap: 0.4rem; padding-bottom: 0.4rem; overflow-x: auto; scrollbar-width: thin; }
+.next button { flex: none; min-width: 3.4rem; min-height: 2.75rem; padding: 0 0.7rem; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 600; font-size: 1.15rem; text-align: center; }
+/* Una fila por apertura: el nombre se lee de un vistazo y lo demás no compite con él. */
+.row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.2rem; padding: 0.35rem 0; border-top: 1px solid var(--rule); }
+.row b { font-size: 1.4rem; line-height: 1.2; letter-spacing: -0.01em; }
+.row span { color: var(--soft); font-size: 1.05rem; font-weight: 400; letter-spacing: 0; }
+.row .moves { display: block; }
+.row small { flex: none; color: var(--soft); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.row[aria-current] { padding-inline: 0.7rem; background: var(--fg); color: var(--bg); --soft: var(--bg); }
+@media (hover: hover) { .next button:hover { background: var(--fg); color: var(--bg); } .row:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; } }
 .doubt { display: inline-block; margin-top: 0.2rem; padding: 0.05rem 0.5rem; background: var(--yellow); color: var(--ink); font-size: 0.9rem; font-style: normal; font-weight: 600; }
 #book dl { max-width: 65ch; margin: 1rem 0; }
 #book .prose { max-width: 65ch; margin-top: 0.6rem; }
@@ -416,6 +432,9 @@ body:not([data-screen='play']) #play { display: none; }
 }
 /* De pie: las mitades se apilan. */
 @media (orientation: portrait) {
+  .filters { gap: 0.35rem; }
+  .filters button { padding: 0 0.55rem; }
+  .next { margin-right: calc(-1 * var(--edge)); scrollbar-width: none; }
   :root { --foot: 3.75rem; --strip: 6.5rem; --edge: 1rem; --board: min(100vw, 46dvh); }
   body { --cut: calc((100dvh - var(--foot)) * 0.6); }
   [data-tone='menu'][data-half='black'] { --cut: calc((100dvh - var(--foot)) * 0.4); }

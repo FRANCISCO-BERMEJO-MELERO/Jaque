@@ -84,7 +84,7 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 
 - **`lines.ts`** son las 3865 líneas de Lichess con la probabilidad de ganar de las blancas. Lo genera `tools/openings.ts`, que las valora con Stockfish completo.
 - **`names.ts`** traduce los nombres. Las familias que no siguen la regla general están en `FAMILIES`; de las variantes solo se traducen las palabras corrientes.
-- **`catalog.ts`** reconoce posiciones, no órdenes de jugadas: guarda las claves de `positionKey` de todas las líneas. Construirlo tarda unas décimas, así que `loadCatalog`, en `main.ts`, lo carga la primera vez que hace falta y en un fichero aparte.
+- **`catalog.ts`** reconoce posiciones, no órdenes de jugadas: guarda las claves de `positionKey` de todas las líneas. Construirlo tarda unas décimas, así que `loadCatalog`, en `main.ts`, lo carga la primera vez que hace falta y en un fichero aparte. `families` junta las líneas en 125 aperturas a partir de lo que dice `parts` de cada nombre: el gambito de rey, el aceptado y el rehusado son una sola.
 
 - **`sheets.ts`** son las fichas. Las líneas se escriben en la notación inglesa que da `Game.notation('en')`, porque el repaso compara los textos; `test/study.test.ts` lo comprueba. Antes de añadir una hay que valorarla con Stockfish: las líneas acaban igualadas, y los errores típicos, con al menos un peón de desventaja para quien se equivoca.
 

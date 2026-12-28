@@ -191,8 +191,8 @@ Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openin
 
 ### Tres modos
 
-- **Ver:** un tablero con las continuaciones que tienen nombre, búsqueda y filtros.
-- **Estudiar:** fichas con la idea, el plan de cada bando, los errores típicos y entre 5 y 10 líneas.
+- **Ver:** la lista de todas las aperturas, que son 125 al juntar las aceptadas y rehusadas con su gambito. De cada una se pasa a sus variantes y a sus líneas, con el tablero al lado, búsqueda y filtros. Poco texto: nombres grandes y como mucho un dato por fila.
+- **Estudiar:** fichas en tres partes, que se ven de una en una, con la idea, el plan de cada bando, los errores típicos y entre 5 y 10 líneas.
 - **Practicar:** guiada con una flecha, de memoria, o seguir jugando contra el rival al acabar la línea.
 
 Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha.
