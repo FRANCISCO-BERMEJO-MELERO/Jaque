@@ -13,7 +13,7 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
 - Se puede jugar entre dos en el mismo dispositivo, con cambios de cámara de cine.
-- El tablero son escenarios 3D al estilo de los de TFT. Escenario, losetas, figuras, luz y efectos se eligen en «Personalización».
+- El tablero son escenarios 3D al estilo de los de TFT. Escenario, losetas, figuras, luz y efectos se eligen en «Personalizar».
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
@@ -124,7 +124,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - Cada ilustración es una escena propia, hecha con nuestras figuras y escenarios, que representa su opción: un duelo para jugar, dianas para los ejercicios, un libro para las aperturas. La de seguir es la partida a medias, en su tablero.
 - Rival, color y nombres se eligen ahí mismo, y se empieza sin pasar por otra pantalla. Se recuerda lo último elegido.
 - El rótulo «Jaque» es un dibujo propio, con una corona sobre la Q. El icono es nuestro caballo con esa misma corona, sobre rojo.
-- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas.
+- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas: botones y paneles con el borde oscuro y el canto grueso del rótulo, y cada pantalla encabezada por la ilustración de su ficha.
 
 ### Las partidas
 

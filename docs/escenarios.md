@@ -1,6 +1,6 @@
 # Cómo ampliar los escenarios
 
-Todo son datos y funciones de `src/scene/`. Las opciones nuevas aparecen solas en «Personalización».
+Todo son datos y funciones de `src/scene/`. Las opciones nuevas aparecen solas en «Personalizar».
 
 ## Un escenario
 
@@ -8,8 +8,8 @@ Se añade a `ARENAS`, en `arenas.ts`. **Siempre al final:** la semilla del decor
 
 | Campo | Qué es |
 | --- | --- |
-| `name`, `note` | Lo que se lee en «Personalización» |
-| `opening` | Opcional. `line` son las jugadas que lo activan y `rest`, cómo sigue la muestra de «Personalización». En notación inglesa |
+| `name`, `note` | Lo que se lee en «Personalizar» |
+| `opening` | Opcional. `line` son las jugadas que lo activan y `rest`, cómo sigue la muestra de «Personalizar». En notación inglesa |
 | `light` | Dirección, color y fuerza del sol, cielo, suelo, niebla y exposición |
 | `fog` | A qué distancia empieza y acaba la niebla |
 | `height` | Altura del terreno en cada punto |
@@ -33,7 +33,7 @@ Conviene saber:
 
 - **Nada alto pegado al tablero.** Se mira desde los dos lados, así que lo que no molesta a las blancas puede tapar a las negras.
 - Solo iluminan las ocho llamas más cercanas al tablero.
-- Falta una miniatura: una captura de 600 × 375 de la muestra de «Personalización», sin el panel, en `thumbs/`, con el nombre de la clave (`selva.jpg`).
+- Falta una miniatura: una captura de 600 × 375 de la muestra de «Personalizar», sin el panel, en `thumbs/`, con el nombre de la clave (`selva.jpg`).
 - Si dos escenarios encajan con la partida, gana la última apertura reconocida.
 
 Para terminar, hay que verlo desde los dos lados y desde arriba, con las tres luces y en tamaño de móvil.

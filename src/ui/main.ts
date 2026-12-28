@@ -27,7 +27,7 @@ import type { Lesson, Table } from './lessons.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
 import { PIECE_NAMES, diagramHtml, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
-import { OPTIONS, coverHtml, shelfHtml } from './portada.ts';
+import { OPTIONS, bannerHtml, coverHtml, shelfHtml } from './portada.ts';
 import type { Option } from './portada.ts';
 import { PracticeLesson } from './practice.ts';
 import { progressHtml } from './progress.ts';
@@ -535,15 +535,15 @@ async function showOpenings(): Promise<void> {
   stage.active = false;
   show('openings');
   paintOpening();
-  drawer('Aperturas', '<p>Abriendo el catálogo…</p>');
+  drawer('<p>Abriendo el catálogo…</p>');
   try {
     await loadCatalog();
   } catch {
-    if (screen === 'openings') drawer('Aperturas', '<p>No se ha podido abrir el catálogo. Comprueba la conexión y vuelve a entrar.</p>');
+    if (screen === 'openings') drawer('<p>No se ha podido abrir el catálogo. Comprueba la conexión y vuelve a entrar.</p>');
     return;
   }
   if (screen !== 'openings') return;
-  drawer('Aperturas', frameHtml());
+  drawer(frameHtml());
   renderBook();
 }
 
@@ -650,7 +650,7 @@ function showEndings(): void {
   saved = null;
   stage.active = false;
   show('endings');
-  drawer('Finales', `<p>Practica contra la mejor defensa. Cada uno tiene tres posiciones.</p><div class="list endings">${ENDINGS.map(({ id, title, how, color, pieces }) =>
+  drawer(`<p>Practica contra la mejor defensa. Cada uno tiene tres posiciones.</p><div class="list endings">${ENDINGS.map(({ id, title, how, color, pieces }) =>
     `<button type="button" class="choice" data-ending="${id}"><span class="set">${squareHtml('k', color)}${pieces.map((type) => squareHtml(type, color)).join('')}</span><span><b>${title}</b><small>${how}</small>${study.endings[id] ? `<small class="won">✓ Superado en ${plural(study.endings[id], 'jugada', 'jugadas')}</small>` : ''}</span></button>`).join('')}</div>`);
   paintEnding(ENDINGS[0]!.id);
 }
@@ -674,7 +674,7 @@ function practiseEnding(id: string, start = 0): void {
 async function showProgress(): Promise<void> {
   show('progress');
   picture();
-  drawer('Progreso', '<p>Haciendo cuentas…</p>');
+  drawer('<p>Haciendo cuentas…</p>');
   let games: SavedGame[] = [];
   try {
     games = await listGames();
@@ -682,7 +682,7 @@ async function showProgress(): Promise<void> {
   if (screen !== 'progress') return;
   listed = games;
   const drills = drillsOf(games);
-  drawer('Progreso', progressHtml(progressOf(games), { solved: drills.filter(({ solved }) => solved).length, total: drills.length }, study));
+  drawer(progressHtml(progressOf(games), { solved: drills.filter(({ solved }) => solved).length, total: drills.length }, study));
   const latest = find('drawer').querySelectorAll<HTMLElement>('[data-column]');
   picture(games.find(({ id }) => id === latest[latest.length - 1]?.dataset.open));
 }
@@ -834,8 +834,12 @@ function show(next: Screen): void {
   if (next === 'menu' || next === 'play') find('drawer').replaceChildren();
 }
 
-function drawer(title: string, body: string): void {
-  find('drawer').innerHTML = `<header><h2 tabindex="-1">${title}</h2><button type="button" data-go="back">${iconHtml('back')}<span>Volver</span></button></header>${body}`;
+/** La ficha del menú que lleva a cada pantalla: le da el título y la ilustración de la cabecera. */
+const ENTRIES: Partial<Record<Screen, Option>> = { games: 'partidas', openings: 'aperturas', endings: 'finales', progress: 'progreso', settings: 'ajustes' };
+
+function drawer(body: string): void {
+  const entry = ENTRIES[screen]!;
+  find('drawer').innerHTML = `<header>${bannerHtml(entry)}<h2 tabindex="-1">${OPTIONS[entry]}</h2><button type="button" data-go="back">${iconHtml('back')}<span>Volver</span></button></header>${body}`;
   find('drawer').querySelector('h2')!.focus({ preventScroll: true });
 }
 
@@ -1040,19 +1044,19 @@ function opening({ moves, startFen }: SavedGame): string {
 let listed: readonly SavedGame[] = [];
 async function showGames(): Promise<void> {
   show('games');
-  drawer('Mis partidas', '<p>Buscando partidas…</p>');
+  drawer('<p>Buscando partidas…</p>');
   let games: SavedGame[];
   try {
     games = await listGames();
   } catch {
-    if (screen === 'games') drawer('Mis partidas', '<p>Este navegador no deja guardar partidas. En una ventana privada es normal.</p>');
+    if (screen === 'games') drawer('<p>Este navegador no deja guardar partidas. En una ventana privada es normal.</p>');
     return;
   }
   if (screen !== 'games') return;
   listed = games;
   picture(games[0]);
   const transfer = `<div class="transfer">${games.length > 0 ? '<button type="button" data-go="backup">Guardar copia</button>' : ''}<button type="button" data-go="restore">Importar copia</button>${games.length > 0 ? '<button type="button" data-go="pgn">Exportar en PGN</button>' : ''}</div>`;
-  drawer('Mis partidas', games.length === 0 ? `<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>${transfer}`
+  drawer(games.length === 0 ? `<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>${transfer}`
     : `${transfer}<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
         <span class="score ${outcome(one)}">${points(one)}</span>
         <span class="names"><small>Blancas</small><b>${escape(one.names.w)}</b><small>Negras</small><b>${escape(one.names.b)}</b></span>
@@ -1126,7 +1130,7 @@ function showSettings(): void {
     show('settings');
     if (!saved) void attract();
   }
-  drawer('Personalización', '<div class="tabs" role="tablist"></div><div class="options" role="tabpanel"></div>');
+  drawer('<div class="tabs" role="tablist"></div><div class="options" role="tabpanel"></div>');
   renderOptions();
 }
 

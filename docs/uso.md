@@ -134,7 +134,7 @@ Se juntan las dos listas, con sus valoraciones, ejercicios, finales y repaso de 
 
 Las partidas se pierden si se borran los datos del sitio. En Safari también pueden borrarse tras siete días de navegación sin abrir la web.
 
-## Personalización
+## Personalizar
 
 Se abre desde el menú o en plena partida, y se recuerda. El tablero sigue a la vista mientras eliges.
 

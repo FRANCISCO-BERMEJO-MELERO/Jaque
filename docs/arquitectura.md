@@ -105,7 +105,7 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
   | `go` | Pasa a otra posición sin efectos: deshacer y repetir |
   | `sit` | Sienta la cámara detrás de un color. Mover o cambiar de posición corta el viaje |
   | `face` | Lo mismo, pero de golpe |
-  | `arrive`, `wander` | Entrada de la partida y vueltas de la muestra de «Personalización» |
+  | `arrive`, `wander` | Entrada de la partida y vueltas de la muestra de «Personalizar» |
   | `view` | Cambia entre perspectiva y desde arriba |
   | `hint` | Señala la pista |
   | `finish` | Anima el mate |
@@ -156,7 +156,9 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
-- **`styles.css`**: papel de fondo, rojo para la acción principal y amarillo de rotulador para lo elegido o lo que está a medias.
+- **`styles.css`**: papel de fondo, rojo para la acción principal y amarillo de rotulador para lo elegido o lo que está a medias. Todos los botones salen de una sola regla, al principio del archivo: para uno nuevo, añade ahí su contenedor. `--drop` es el borde de los paneles que flotan sobre la escena y `--sheet`, el de las tarjetas que van sobre papel.
+
+La cabecera de cada pantalla la pone `drawer`, con el título y la ilustración de la ficha del menú que lleva a ella (`ENTRIES`).
 
 **Las lecciones.** Lo que se practica en el tablero sin ser una partida cumple `Lesson`, en `lessons.ts`: dice qué texto, botones y casillas enseñar y si se puede mover, y recibe las jugadas y los botones pulsados. `teach` la pone en el tablero sobre una partida que no se guarda, y `settle` deja el tablero como diga la lección. Al salir se cancela `table.signal`: hay que mirarlo después de cada espera.
 
@@ -177,7 +179,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | `src/openings/lines.ts` | `node tools/openings.ts carpeta`, a mano y solo si cambia el catálogo | Sí |
 | `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
-| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalización», sin el panel | Sí |
+| `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalizar», sin el panel | Sí |
 | `src/ui/covers/*.webp` | A mano, desde `/tools/covers/` con `npm run dev`; las escenas están en `tools/covers/covers.ts` | Sí |
 | `public/icon.png` y `icon-192.png` | A mano: `public/icon.svg` a 512 y a 192 píxeles | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
