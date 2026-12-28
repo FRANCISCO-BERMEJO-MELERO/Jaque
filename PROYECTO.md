@@ -69,7 +69,7 @@ Sin empezar. Al terminar cada uno, se quita de aquí y se corrige lo que diga el
 
 - **Vista desde arriba:** figuras planas, como en un tablero normal, sin efecto 3D.
 - **Gráficos:** se ven muy pixelados y hay que mejorarlos.
-- **Menús:** le siguen pareciendo pobres y genéricos. El inicial tiene que ser más intuitivo y menos 3D.
+- **Menús:** le siguen pareciendo pobres y genéricos. El inicial tiene que ser más intuitivo y menos 3D. Antes de construirlo se le enseñan dos o tres bocetos.
 - **Valorar las jugadas:** al practicar y al revisar una partida, cada jugada lleva su valoración y comentarios (sección 6).
 - **Icono:** la aplicación necesita uno propio. El actual es un caballo pequeño y descentrado, de las figuras antiguas.
 
@@ -163,7 +163,13 @@ Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de
 
 **Explicaciones con reglas propias [sin confirmar].** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
 
-**Valoración de cada jugada.** Fran quiere que, al practicar y al revisar, cada jugada se valore, también las buenas, y lleve comentarios. Las categorías, sus límites y si al practicar aparece al momento o al final están **[sin confirmar]**. Los errores graves siguen pasando por la comprobación doble de arriba, y ningún comentario da una razón que no se haya comprobado en el tablero.
+**Valoración de cada jugada.** Al practicar y al revisar, cada jugada se valora, también las buenas, y lleva comentarios.
+
+- Categorías: excelente, buena, imprecisión, error y error grave. Los límites entre ellas se fijan midiendo.
+- Al practicar, la valoración sale al momento y se puede apagar.
+- En las partidas normales solo aparece al revisarlas.
+
+Los errores graves siguen pasando por la comprobación doble de arriba, y ningún comentario da una razón que no se haya comprobado en el tablero.
 
 El reproductor permitirá saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios saldrán de esos mismos errores.
 
