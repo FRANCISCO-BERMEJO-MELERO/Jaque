@@ -63,7 +63,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 está hecha la valoración de las jugadas (sección 6). Faltan los ejercicios y las aperturas.
+Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). Faltan las aperturas.
 
 ## 4. Decisiones técnicas
 
@@ -165,7 +165,7 @@ Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de
 
 Los errores graves siguen pasando por la comprobación doble de arriba, y ningún comentario da una razón que no se haya comprobado en el tablero.
 
-El reproductor permite saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios saldrán de esos mismos errores.
+El reproductor permite saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios salen de esos mismos errores: se repite la posición hasta encontrar una jugada buena, aunque no sea la mejor. Las partidas entre dos no cuentan, porque no se sabe quién es Fran.
 
 En 439 jugadas de partidas entre niveles, con Stockfish completo como árbitro, ninguna de las 301 buenas salió como error ni como error grave. De 36 errores graves se señalaron 29 como graves y 6 como errores. Falta la colección de posiciones revisadas a mano.
 

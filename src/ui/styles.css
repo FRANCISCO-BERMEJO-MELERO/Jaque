@@ -116,6 +116,7 @@ body:not([data-screen='menu']) #menu { display: none; }
 #recent .score { font: 700 1.1rem var(--serif); }
 #menu nav { position: sticky; bottom: 0; display: flex; gap: 2rem; margin-top: auto; border-top: 2px solid var(--ink); background: var(--paper); }
 #menu nav button { min-height: 3.6rem; padding: 0; border: 0; background: none; font-weight: 700; }
+#pending:not(:empty) { margin-left: 0.4rem; padding: 0.05rem 0.5rem; border-radius: 1rem; background: var(--red); color: #fff; font-size: 0.85rem; }
 #menu nav button:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.35em; }
 .won { color: #1f6b3a; }
 .lost { color: var(--red); }
@@ -159,6 +160,8 @@ body:not([data-screen='play']) #play { display: none; }
 #note h3 .mark { margin: 0; font-size: 0.85rem; }
 #note h3 small { margin-left: auto; font: 600 0.9rem system-ui, sans-serif; }
 #note p { margin: 0; line-height: 1.4; }
+#note p b { display: inline; }
+#verdict > div { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 #note button { min-height: 2.4rem; padding: 0 0.8rem; border: 1.5px solid var(--ink); border-radius: 2px; background: none; font-weight: 600; }
 #note button:hover, #note [aria-current] { background: var(--marker); }
 #note .worst { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: 0.9rem; }
@@ -178,7 +181,7 @@ body:not([data-screen='play']) #play { display: none; }
 #actions button + button { border-left: 1px solid var(--rule); }
 #actions button:not(:disabled):hover { background: var(--marker); }
 #actions button:disabled { color: #8b8674; }
-[data-mode='replay'] .live, body:not([data-mode='replay']) .past { display: none !important; }
+[data-mode='lesson'] .live, [data-mode='replay'] .live, body:not([data-mode='replay']) .past { display: none !important; }
 [data-mode='duo'] #hint, [data-mode='rival'] #draw { display: none !important; }
 #notice { position: fixed; left: 50%; bottom: 5.5rem; margin: 0; padding: 0.7rem 1.1rem; border-radius: 2px; background: var(--red); box-shadow: var(--drop); color: #fff; transform: translateX(-50%); }
 #notice:empty { display: none; }
@@ -275,7 +278,9 @@ body:not([data-screen='play']) #play { display: none; }
   #menu h1, #recent, #new h2, #new p { display: none; }
   #menu:has(#resume[hidden]) h1 { display: block; font-size: 2.6rem; text-align: center; }
   .modes label { flex: 1; text-align: center; white-space: nowrap; }
-  #menu nav button { flex: 1; min-height: 3rem; }
+  #menu nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  #menu nav button { min-height: 2.75rem; }
+  #menu nav button:nth-child(-n + 2) { border-bottom: 1px solid var(--rule); }
 }
 @media (max-width: 54rem) and (orientation: portrait) {
   :root { --drawer: 100%; }
@@ -306,11 +311,11 @@ body:not([data-screen='play']) #play { display: none; }
   #actions .icon { width: 1.1rem; height: 1.1rem; }
   #actions .past button { min-width: 0; }
   #actions .past button:has(span) .icon { display: none; }
-  #near { bottom: 6.1rem; box-shadow: 0 -6px 14px rgb(0 0 0 / 30%); }
+  #near { bottom: var(--bar); box-shadow: 0 -6px 14px rgb(0 0 0 / 30%); }
   #notice { bottom: 9.5rem; width: calc(100% - 1rem); text-align: center; }
   #caption { top: 24%; }
   /* La valoración va sobre el marcador de abajo, con altura fija para que el tablero no salte. */
-  #note { position: fixed; left: 0; right: 0; bottom: 8.9rem; height: var(--note); display: flex; flex-direction: column; background: var(--paper); border-top-width: 1px; }
+  #note { position: fixed; left: 0; right: 0; bottom: calc(var(--bar) + 2.8rem); height: var(--note); display: flex; flex-direction: column; background: var(--paper); border-top-width: 1px; }
   #verdict { flex: 1; display: flex; flex-wrap: wrap; align-content: start; gap: 0.25rem 0.35rem; padding: 0.45rem 0.8rem; overflow-y: auto; font-size: 0.93rem; }
   #verdict > :is(h3, p:not(.worst)) { flex: 1 0 100%; line-height: 1.3; }
   #note .worst { flex-wrap: nowrap; }
@@ -319,9 +324,13 @@ body:not([data-screen='play']) #play { display: none; }
   #note button { min-height: 2.2rem; }
   #note .worst span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #chart { flex: none; height: 2.2rem; }
+  body { --bar: 6.1rem; }
+  /* Una lección solo tiene una fila de botones. */
+  body[data-mode='lesson'] { --bar: 3.05rem; }
   body.noted { --note: 6.4rem; }
+  body.noted[data-mode='lesson'] { --note: 8rem; }
   body.noted[data-mode='replay'] { --note: 8.8rem; }
-  body.noted[data-screen='play'] #board { top: 4.6rem; height: calc(100% - 13.4rem - var(--note)); }
+  body.noted[data-screen='play'] #board { top: 4.6rem; height: calc(100% - 7.4rem - var(--bar) - var(--note)); }
   .noted #record { width: auto; }
   .noted #moves { min-height: 0; }
 }
@@ -347,7 +356,7 @@ body:not([data-screen='play']) #play { display: none; }
   .sides label { padding: 0.3rem 0; font-size: 0.75rem; }
   .sides .square { --size: 2.2rem; }
   #new .primary { padding: 0 1rem; min-height: 3rem; font-size: 1.3rem; }
-  #menu nav button { min-height: 2.75rem; }
+  #menu nav button { min-height: 2.4rem; }
   #new .switch small { display: none; }
   body.noted[data-mode='replay'] { --note: 7.8rem; }
   #chart { height: 1.7rem; }

@@ -27,6 +27,8 @@ export interface SavedGame {
   readonly rated?: boolean | undefined;
   /** La valoración de cada jugada; null donde aún no la hay. */
   readonly marks?: readonly (Mark | null)[];
+  /** Jugadas falladas que ya se han resuelto como ejercicio. */
+  readonly solved?: readonly number[];
 }
 
 export type NewGame = Pick<SavedGame, 'mode' | 'color' | 'level' | 'names' | 'rated'> & { readonly startFen?: string };

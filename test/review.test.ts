@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Line, Request, Stockfish } from '../src/engine/stockfish.ts';
 import { addMark, createGame, updateGame } from '../src/games/record.ts';
+import type { SavedGame } from '../src/games/record.ts';
+import { drillsOf } from '../src/review/drills.ts';
 import { whyBad, whyGood } from '../src/review/reasons.ts';
 import { Reviewer, verdictOf, worstMoves } from '../src/review/review.ts';
 import type { Mark } from '../src/review/review.ts';
@@ -120,4 +122,26 @@ test('deshacer retira también la valoración', () => {
   assert.deepEqual(saved.marks, [mark, null]);
   game.undo();
   assert.deepEqual(updateGame(saved, game).marks, [mark]);
+});
+
+test('los ejercicios salen de los fallos propios, sin repetir y con los pendientes delante', () => {
+  const fault = (best: string): Mark => ({ verdict: 'blunder', comment: '', chance: 50, loss: 30, best });
+  const played = (id: string, sans: string, marks: (Mark | null)[], more: object = {}): SavedGame => ({
+    ...createGame({ mode: 'rival', color: 'w', level: 1, names: { w: 'a', b: 'b' } }), id, moves: sans.split(' '), marks, ...more,
+  });
+  const drills = drillsOf([
+    played('resuelta', 'f3 e5', [fault('e2e4'), null], { solved: [0] }),
+    played('rival', 'e4 a5', [null, fault('e7e5')]),
+    played('doble', 'e4 e5 Ke2', [null, null, fault('g1f3')]),
+    played('repetida', 'e4 e5 Qg4', [null, null, fault('g1f3')]),
+    played('entre dos', 'e4 e5 a3', [null, null, fault('g1f3')], { mode: 'duo' }),
+    played('rota', 'e4 Zz9', [fault('d2d4'), null]),
+  ]);
+  assert.deepEqual(drills.map(({ id, ply, solved }) => [id, ply, solved]), [['doble', 2, false], ['resuelta', 0, true]]);
+});
+
+test('en un ejercicio el comentario no desvela la jugada buena', async () => {
+  const { engine } = fakeEngine(({ moves }) => (moves.length ? cp(500, 'e7e5') : cp(100, 'd2d4')));
+  const mark = await new Reviewer(engine, afterE4(), START_FEN, never).judge(0, { secret: true });
+  assert.equal(mark.comment, 'Había algo mejor.');
 });

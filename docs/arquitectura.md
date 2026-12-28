@@ -68,6 +68,8 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 - **`review.ts`** decide la categoría. Los límites están en `LIMITS`, en puntos de probabilidad perdidos. Por encima del último se repite el análisis con cuatro veces más tiempo, y si no se confirma queda como `doubtful`. Permitir un mate en tres o menos es siempre un error, aunque la partida ya estuviera perdida: ahí la probabilidad apenas se mueve.
 - **`reasons.ts`** busca el motivo: `whyBad` y `whyGood`. Cada uno se demuestra con las reglas sobre la línea del motor; si no se puede, devuelven `null` y solo se dice qué jugada era mejor. Para añadir otro hace falta una posición en `test/review.test.ts` en la que se cumpla y otra parecida en la que no.
 
+- **`drills.ts`** saca los ejercicios de las partidas valoradas: los errores propios contra la máquina, sin repetir posiciones. Lo resuelto se anota en `solved`, dentro de la partida de la que salió.
+
 En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y `review`, las que falten de una terminada. Las dos usan `judging`, aparte de `search`, porque la respuesta del rival no debe cancelarlas; `leave` sí las cancela. `rate` se pide antes que la respuesta, y el motor atiende en orden. Mientras `review` avanza no se rehace la lista de jugadas: se añade cada signo en su sitio, para no comerse los toques.
 
 ## Escenario: `src/scene/`
@@ -132,6 +134,8 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
 - **`styles.css`**: papel de fondo, rojo para la acción principal y amarillo de rotulador para lo elegido o lo que está a medias.
+
+**Las lecciones.** Lo que se practica en el tablero sin ser una partida cumple `Lesson`, en `lessons.ts`: dice qué texto, botones y casillas enseñar y si se puede mover, y recibe las jugadas y los botones pulsados. `teach` la pone en el tablero sobre una partida que no se guarda, y `settle` deja el tablero como diga la lección. Al salir se cancela `table.signal`: hay que mirarlo después de cada espera.
 
 **El menú.** Es un diagrama (`#diagram`, que pinta `picture`) y, al lado, la partida nueva. `renderNew` dibuja el formulario a partir de `settings`, que recuerda lo elegido; cada cambio se guarda y lo vuelve a pintar. `offerGames` añade después la partida a medias y las últimas terminadas. «Mis partidas» usa el mismo diagrama para enseñar la que se señala.
 
