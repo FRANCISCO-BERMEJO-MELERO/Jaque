@@ -39,7 +39,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 #board:focus-visible { outline: 3px solid var(--marker); outline-offset: -4px; }
 /* Con un panel a un lado, el tablero se queda con el hueco libre en lugar de quedar tapado. */
 [data-screen='settings'] #board { width: calc(100% - var(--drawer)); }
-:is([data-screen='menu'], [data-screen='games']) #board { visibility: hidden; }
+:is([data-screen='menu'], [data-screen='games'], [data-screen='openings']) #board { visibility: hidden; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; background: var(--paper); color: var(--ink); text-align: center; }
 
 /* Franjas de cine mientras la cámara rueda un plano. */
@@ -54,7 +54,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 
 /* Diagrama */
 #diagram { position: fixed; inset: 0 auto 0 0; width: var(--side); display: grid; place-items: center; background: var(--ink); }
-body:not(:is([data-screen='menu'], [data-screen='games'])) #diagram { display: none; }
+body:not(:is([data-screen='menu'], [data-screen='games'], [data-screen='openings'])) #diagram { display: none; }
 #diagram[data-go] { cursor: pointer; }
 #diagram > div { display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); width: 100%; aspect-ratio: 1; }
 #diagram i { position: relative; background: var(--light); color: var(--dark); font-style: normal; }
@@ -196,7 +196,7 @@ body:not([data-screen='play']) #play { display: none; }
 #new .primary, .answers button:first-child { border-color: var(--red); background: var(--red); color: #fff; font: 700 1.3rem var(--serif); }
 #new .primary:hover, .answers button:first-child:hover { background: #bb3226; }
 
-[data-screen='games'] #drawer { left: var(--side); width: auto; box-shadow: none; }
+:is([data-screen='games'], [data-screen='openings']) #drawer { left: var(--side); width: auto; box-shadow: none; }
 
 /* Personalización: separadores de archivador y muestras pegadas en el papel. */
 .tabs { position: sticky; top: 4.65rem; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); margin: -1.25rem -1.4rem 1.25rem; background: var(--shade); border-bottom: 2px solid var(--ink); }
@@ -229,6 +229,26 @@ body:not([data-screen='play']) #play { display: none; }
 .switch input:checked { background: var(--red); }
 .switch input:checked::before { transform: translateX(1.25rem); }
 
+/* Aperturas */
+#search { width: 100%; height: 3rem; padding: 0 0.8rem; border: 2px solid var(--ink); border-radius: 0; background: #fffaf0; }
+#book h3 { margin: 1.2rem 0 0.3rem; }
+#book > p { margin: 0.3rem 0; color: var(--soft); }
+.filters, .steps, .practice { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.8rem 0; }
+.steps { align-items: center; gap: 0.15rem; }
+.steps span { margin-left: 0.4rem; color: var(--soft); }
+:is(.filters, .practice) button { min-height: 2.75rem; padding: 0 0.9rem; border: 1.5px solid var(--ink); border-radius: 2px; background: none; font-weight: 600; }
+.filters [aria-pressed='true']::after { content: none; }
+.practice button { flex: 1; border-color: var(--red); background: var(--red); color: #fff; }
+.practice button:hover { background: #bb3226; }
+.steps button { min-height: 2.4rem; padding: 0 0.5rem; border: 0; background: none; font-weight: 600; }
+.steps button:hover { background: var(--shade); }
+.steps [aria-current] { background: var(--marker); }
+#book .choice { padding-right: 0.6rem; }
+.next .choice { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: baseline; }
+.next .doubt { grid-column: 2; }
+.doubt { justify-self: start; display: inline-block; margin-top: 0.2rem; padding: 0.05rem 0.5rem; background: #8a6100; color: #fff; font-size: 0.8rem; font-style: normal; font-weight: 600; }
+#note .book { color: var(--soft); font-size: 0.9rem; }
+
 /* Mis partidas: cada una es su planilla. */
 .games { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
 .games li { position: relative; background: #fffaf0; box-shadow: 0 1px 4px rgb(60 45 15 / 45%); }
@@ -240,7 +260,9 @@ body:not([data-screen='play']) #play { display: none; }
 .games .names small { align-self: stretch; padding-right: 0; padding-top: 0.55rem; }
 .games .score { grid-column: 2; grid-row: 1; display: grid; place-items: center; width: 5.6rem; border-left: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font: 700 1.6rem var(--serif); }
 .games .pending { background: var(--red); color: #fff; font-size: 1.2rem; }
-.games .line, .games .open > small { grid-column: 1 / -1; padding: 0.45rem 3.2rem 0 0.8rem; }
+.games .line, .games .book, .games .open > small { grid-column: 1 / -1; padding: 0.45rem 3.2rem 0 0.8rem; }
+.games .book { padding-top: 0.1rem; color: var(--soft); font-size: 0.875rem; }
+.games .book:empty { display: none; }
 .games .line { font-weight: 600; font-size: 0.95rem; }
 .games .open > small { padding-top: 0.1rem; padding-bottom: 0.6rem; }
 .games [data-delete] { position: absolute; right: 0.3rem; bottom: 0.3rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--soft); }
@@ -287,6 +309,9 @@ body:not([data-screen='play']) #play { display: none; }
   /* La lista necesita todo el ancho. */
   [data-screen='games'] #diagram { display: none; }
   [data-screen='games'] #drawer { left: 0; }
+  [data-screen='openings'] #diagram { inset: 0 0 auto; width: 100%; height: min(100vw, 42dvh); }
+  [data-screen='openings'] #diagram > div { width: auto; height: 100%; }
+  [data-screen='openings'] #drawer { left: 0; top: min(100vw, 42dvh); }
   /* Al personalizar, el tablero se queda arriba para ver los cambios. */
   body[data-screen='settings'] #board { width: 100%; height: 40%; }
   body[data-screen='settings'] #drawer { top: 40%; }
@@ -360,6 +385,7 @@ body:not([data-screen='play']) #play { display: none; }
   #new .switch small { display: none; }
   body.noted[data-mode='replay'] { --note: 7.8rem; }
   #chart { height: 1.7rem; }
+  #note button { padding: 0 0.45rem; }
   #drawer h2 { font-size: 1.4rem; }
   #actions button { gap: 0.25rem; padding: 0; font-size: 0.8rem; white-space: nowrap; }
 }
@@ -410,6 +436,7 @@ body:not([data-screen='play']) #play { display: none; }
 }
 /* Con el dedo, el resalte se quedaría puesto en el último botón tocado. */
 @media (hover: none) {
+  #note button:not([aria-current]):hover, #new button:not(.primary):hover, #drawer header button:hover { background: none; }
   #actions button:not(:disabled):hover { background: none; }
 }
 @media (prefers-reduced-motion: reduce) {

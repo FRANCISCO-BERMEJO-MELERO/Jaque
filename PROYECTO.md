@@ -63,7 +63,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). Faltan las aperturas.
+Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). De las aperturas (sección 7) están hechos los modos de ver y practicar; faltan las fichas de estudio y el repaso espaciado, que están sin confirmar.
 
 ## 4. Decisiones técnicas
 
@@ -178,8 +178,8 @@ En 439 jugadas de partidas entre niveles, con Stockfish completo como árbitro, 
 Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openings), de dominio público (CC0): 3865 líneas en 149 familias, unos 50 KB comprimido.
 
 - No explica nada: las explicaciones hay que escribirlas.
-- Incluye aperturas malas. Stockfish las valora una vez, al preparar la aplicación, y las malas llevan la etiqueta «dudosa».
-- Los nombres están en inglés. Se traducen las 149 familias, y el buscador acepta los dos idiomas.
+- Incluye aperturas malas. Stockfish las valora una vez, al preparar la aplicación, y las que dejan a un bando con un peón o más de desventaja llevan la etiqueta «dudosa».
+- Los nombres están en inglés. Se traducen las 149 familias y las palabras corrientes de las variantes, y el buscador acepta los dos idiomas.
 
 ### Tres modos
 
@@ -201,7 +201,7 @@ Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha
 | No está, pero Stockfish la ve bien | «Es jugable, aunque no es la línea que practicas» |
 | Stockfish la ve mala | Enseña la respuesta que la castiga y deja repetir |
 
-Cada partida guardada indicará qué apertura se jugó y en qué jugada se salió de ella.
+Cada partida guardada indica qué apertura se jugó y en qué jugada se salió de ella.
 
 **Se da por terminado cuando** se reconocen las 3865 líneas, también con otro orden de jugadas, y ninguna jugada que Stockfish vea bien se señala como error.
 

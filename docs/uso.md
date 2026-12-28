@@ -58,6 +58,16 @@ Salen de tus propios errores contra la máquina, en las partidas ya valoradas. E
 
 Se te pone delante la posición en la que fallaste para que busques algo mejor. Vale cualquier jugada buena, no solo la mejor. **Pista** señala la figura, y **Ver la solución** la juega, pero entonces el ejercicio sigue pendiente.
 
+## Aperturas
+
+El catálogo tiene 3865 líneas con nombre. Avanza tocando las jugadas de la lista, que van de la más a la menos estudiada, o busca por nombre en español o en inglés, por código (`B90`) o por jugadas (`e4 c5`). Las que dejan a un bando con desventaja de un peón o más llevan la etiqueta **Dudosa**.
+
+**Practicar con blancas** o **con negras** repite la línea que tienes delante: primero con la jugada señalada y después **De memoria**. Al acabar puedes seguir jugando contra la máquina desde ahí.
+
+Si te sales de la línea, la aplicación distingue tres casos: es otra apertura, y puedes seguir por ella; es jugable, aunque no sea la que practicas; o es mala, y ves la respuesta que la castiga.
+
+«Mis partidas» y el repaso dicen qué apertura jugaste y en qué jugada saliste del catálogo.
+
 ## La cámara
 
 | Opción | Qué hace |
