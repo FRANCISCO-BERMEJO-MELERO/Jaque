@@ -10,18 +10,21 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - Es para uso personal, con el repositorio público y licencia GPLv3.
 - Tiene que estar igual de cuidada en el móvil y en el ordenador.
 - No hacen falta lecciones de cómo se mueven las piezas.
-- Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero.
+- Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero. La única excepción es la tipografía, Barlow, que es libre y no es código.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
+- Se puede jugar entre dos en el mismo dispositivo, con cambios de cámara de cine.
+- El tablero son escenarios 3D al estilo de los de TFT. Escenario, losetas, figuras, luz y efectos se eligen en «Personalizar».
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
 ## 2. Funcionalidades por bloques
 
-Cada bloque se termina, se prueba y se usa antes de empezar el siguiente. El reparto de los bloques 2 y 3 es una propuesta **[sin confirmar]**.
+Cada bloque se termina, se prueba y se usa antes de empezar el siguiente.
 
 ### Bloque 1: jugar y guardar
 
 - Tablero cómodo con el dedo y con el ratón, con las jugadas legales marcadas.
+- Dos jugadores en el mismo dispositivo.
 - Stockfish como rival, con cinco niveles.
 - Pistas, deshacer y abandonar.
 - Partidas que se guardan solas y se pueden retomar.
@@ -49,44 +52,25 @@ Juego en línea, clasificaciones y logros.
 
 ## 3. Lo que ya está hecho
 
-El código de `src/` y `test/` está probado. No tiene dependencias de ejecución.
+El bloque 1 está construido y se puede jugar con `npm run dev`. Falta probarlo en un móvil real y en Safari para darlo por terminado.
 
-### Reglas: `src/rules/index.ts`
+- [docs/uso.md](docs/uso.md): qué hace la aplicación y cómo se maneja.
+- [docs/arquitectura.md](docs/arquitectura.md): los módulos, sus funciones y lo que hay que saber antes de tocarlos.
+- [docs/escenarios.md](docs/escenarios.md): cómo se añaden escenarios, losetas, figuras, luces y efectos.
 
-| Función | Para qué sirve |
-| --- | --- |
-| `new Game(fen?)` | Partida nueva, desde la posición inicial o desde cualquier otra |
-| `game.play(move)`, `game.undo()` | Jugar y deshacer; una jugada ilegal lanza un error |
-| `game.status` | En juego, jaque mate o tablas, con el motivo |
-| `game.notation('es')` | Las jugadas en notación española (`Cf3`) |
-| `Game.replay(sans, fen?)` | Reconstruye una partida a partir de sus jugadas en notación inglesa |
-| `legalMoves(position, from?)` | Jugadas legales, para marcarlas en el tablero |
-| `parseFen`, `formatFen` | Leer y escribir posiciones |
-| `parseSan`, `toSan`, `parseUci`, `toUci` | Notación habitual y la que entiende Stockfish |
-| `parsePgn`, `formatPgn` | Leer y escribir una partida en PGN |
-| `positionKey(position)` | Clave que no depende del orden de jugadas, para reconocer aperturas |
+Comprobado:
 
-Detalles que conviene saber:
+- **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
+- **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-- Las posiciones son inmutables. Las casillas van de 0 (a1) a 63 (h8).
-- Se guarda en notación inglesa, que es la del PGN, y se muestra en española. `parseSan` solo lee la inglesa.
-- La triple repetición y las 50 jugadas terminan la partida sin que nadie las reclame. `Game.replay` y `parsePgn` sí permiten continuar, porque hay partidas reales que lo hacen.
-
-Comprobado: recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
-
-### Motor: `src/engine/stockfish.ts`
-
-`new Stockfish(createWorker).analyse(petición, señal?)` devuelve las mejores jugadas con su valoración, desde el punto de vista de quien mueve. Atiende las peticiones de una en una y se cancela con un `AbortSignal`. Los cinco niveles, la pista y la cancelación funcionan en Chromium de escritorio, con `new Worker('stockfish/stockfish-19-lite-single.js')`. Falta probarlo en Safari y en un móvil.
-
-### Rival: `src/engine/rival.ts`
-
-`rivalMove(motor, nivel, posición, señal?)` devuelve la respuesta del rival y `hint(motor, posición, señal?)`, la mejor jugada. `LEVELS` contiene los nombres y los ajustes de cada nivel.
+Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
 
 ## 4. Decisiones técnicas
 
 - **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
-- **Tablero:** propio, sin chessground. Arrastrar, tocar, animar y girar se programan aquí, y hay que probarlos bien en el móvil.
+- **Tablero:** propio y en 3D, sin chessground ni three.js.
 - **Almacenamiento:** IndexedDB, en el navegador de cada dispositivo.
+- **Tipografía:** Barlow y Barlow Condensed, con licencia OFL, guardadas en `public/fonts/` para que funcionen sin conexión.
 - **Sin conexión:** web instalable en el móvil, con manifiesto y service worker.
 
 ### Stockfish en el navegador
@@ -120,28 +104,40 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 - Del nivel 2 en adelante, el rival no deja pasar un mate en una.
 - Los niveles no muestran puntuación Elo, porque no está medida.
-- El rival puede responder en milisegundos: conviene una pausa breve para que se vea la jugada.
+- El rival espera al menos 0,7 segundos, y a que la cámara termine, para que se vea la jugada.
 
 ### El tablero
 
+- Las figuras se tienen que reconocer de un vistazo, también en el móvil: remates exagerados, contorno contrario a su color y una cámara que no deje que una fila tape a otra. En la posición inicial, el rey y la dama se ven enteros.
 - Se juega tocando origen y destino, o arrastrando.
 - Al coronar se pregunta la pieza.
 - Se marcan la última jugada, el jaque y las casillas de destino.
 - Se ven las piezas capturadas y la lista de jugadas en notación española.
-- Se puede girar el tablero.
-- La pista va en dos pasos: primero señala la pieza y después la jugada **[sin confirmar]**.
+- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba, con figuras planas como las de un diagrama.
+- Entre dos: nombres, tablas de mutuo acuerdo, marcador de la sesión y revancha con los colores cambiados.
+- La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
 - Si el rival está pensando y se deshace o se sale de la partida, su búsqueda se cancela.
+
+### Los menús
+
+- El inicial es como el de una consola: una fila de fichas y, detrás, una ilustración a toda pantalla que cambia con la elegida.
+- Cada ilustración es una escena propia, hecha con nuestras figuras y escenarios, que representa su opción: un duelo para jugar, dianas para los ejercicios, un libro para las aperturas. La de seguir es la partida a medias, en su tablero.
+- Rival, color y nombres se eligen ahí mismo, y se empieza sin pasar por otra pantalla. Se recuerda lo último elegido.
+- Fran eligió entre tres estilos el de videojuego de noche: paneles azul oscuro, dorado para lo elegido y rojo solo para la acción principal.
+- Una sola familia de letra en toda la aplicación, también en el rótulo: Barlow, y su versión estrecha para títulos y botones.
+- El rótulo es nuestro caballo en dorado junto a «JAQUE». El icono es ese mismo caballo sobre azul noche.
+- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas, y cada pantalla está encabezada por la ilustración de su ficha.
 
 ### Las partidas
 
 - Se guardan jugada a jugada: cerrar la aplicación a media partida no pierde nada.
-- De cada una se guarda: identificador, fecha, color, nivel, posición inicial, jugadas, tiempo de cada jugada y resultado con su motivo.
+- De cada una se guarda: identificador, fecha, modo, nombres, color, nivel, posición inicial, jugadas, tiempo de cada jugada y resultado con su motivo.
 - La lista muestra fecha, color, nivel, resultado y número de jugadas. Las que están a medias aparecen arriba. Se pueden borrar.
 - El reproductor va adelante, atrás, al principio y al final; con las flechas del teclado en el ordenador, o tocando una jugada.
 - «Jugar desde aquí» abre una partida nueva desde esa posición y no modifica la original.
 - La aplicación pide almacenamiento persistente al navegador. Safari borra los datos de las webs que pasan siete días de navegación sin usarse; instalarla en la pantalla de inicio reduce ese riesgo.
-- El móvil y el ordenador tienen listas distintas, porque no hay servidor. Se unirán con la copia del bloque 3.
+- El móvil y el ordenador tienen listas distintas, porque no hay servidor. Se juntan con la copia del bloque 3.
 
 ### Se da por terminado cuando
 
@@ -155,7 +151,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 Es preferible que el repaso calle a que corrija mal una jugada buena.
 
-1. Stockfish analiza cada jugada de Fran y la compara con la mejor.
+1. Stockfish analiza cada jugada y la compara con la mejor.
 2. La diferencia se convierte en probabilidad de ganar: `100 / (1 + exp(-0,00368208 × centésimas de peón))`.
 3. Si la caída es de 20 puntos o más, se repite el análisis con cuatro veces más tiempo.
 4. Solo se señala si los dos análisis coinciden. Si no, queda como «dudoso», sin explicación.
@@ -163,9 +159,20 @@ Es preferible que el repaso calle a que corrija mal una jugada buena.
 
 Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de medio minuto. El resultado se guarda con la partida. En una prueba con 240 jugadas simuladas, sin el paso 3, Stockfish ligero detectó 24 de 35 errores graves y no tachó de grave ninguna de las 151 jugadas buenas. El árbitro fue la versión completa de Stockfish, así que la prueba le favorece.
 
-**Explicaciones con reglas propias [sin confirmar].** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
+**Explicaciones con reglas propias.** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
 
-El reproductor permitirá saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios saldrán de esos mismos errores.
+**Valoración de cada jugada.** Al practicar y al revisar, cada jugada se valora, también las buenas, y lleva comentarios.
+
+- Categorías, según los puntos de probabilidad de ganar que se pierden: excelente (menos de 2), buena (menos de 6), imprecisión (menos de 12), error (menos de 20) y error grave.
+- Permitir un mate en tres jugadas o menos es siempre un error; dejarlo pasar, al menos una imprecisión.
+- Practicar es jugar contra la máquina con el interruptor «Con valoración»: la nota sale al momento y se puede apagar.
+- En las partidas normales solo aparece al revisarlas.
+
+Los errores graves siguen pasando por la comprobación doble de arriba, y ningún comentario da una razón que no se haya comprobado en el tablero.
+
+El reproductor permite saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios salen de esos mismos errores: se repite la posición hasta encontrar una jugada buena, aunque no sea la mejor. Las partidas entre dos no cuentan, porque no se sabe quién es Fran.
+
+En 439 jugadas de partidas entre niveles, con Stockfish completo como árbitro, ninguna de las 301 buenas salió como error ni como error grave. De 36 errores graves se señalaron 29 como graves y 6 como errores. Falta la colección de posiciones revisadas a mano.
 
 **Se da por terminado cuando** se señalan como graves menos del 1 % de las jugadas buenas, y cada explicación es cierta en una colección de posiciones revisadas a mano.
 
@@ -176,8 +183,8 @@ El reproductor permitirá saltar entre errores, ver una gráfica de la partida y
 Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openings), de dominio público (CC0): 3865 líneas en 149 familias, unos 50 KB comprimido.
 
 - No explica nada: las explicaciones hay que escribirlas.
-- Incluye aperturas malas. Stockfish las valora una vez, al preparar la aplicación, y las malas llevan la etiqueta «dudosa».
-- Los nombres están en inglés. Se traducen las 149 familias, y el buscador acepta los dos idiomas.
+- Incluye aperturas malas. Stockfish las valora una vez, al preparar la aplicación, y las que dejan a un bando con un peón o más de desventaja llevan la etiqueta «dudosa».
+- Los nombres están en inglés. Se traducen las 149 familias y las palabras corrientes de las variantes, y el buscador acepta los dos idiomas.
 
 ### Tres modos
 
@@ -187,9 +194,9 @@ Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openin
 
 Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha.
 
-**Repertorio inicial de fichas [sin confirmar]:** Italiana, defensa con 1… e5 y gambito de dama rehusado, más fichas breves contra la Siciliana, la Francesa y la Caro-Kann.
+**Repertorio inicial de fichas:** Italiana, defensa con 1… e5 y gambito de dama rehusado, más fichas breves contra la Siciliana, la Francesa y la Caro-Kann.
 
-**Repaso espaciado [sin confirmar]:** las líneas acertadas vuelven a los 1, 3, 7 y 21 días. Si se falla una, vuelve al primer plazo. Solo entran las que Fran añada.
+**Repaso espaciado:** las líneas acertadas vuelven a los 1, 3, 7 y 21 días. Si se falla una, vuelve al primer plazo. Solo entran las que Fran añada. Falla quien pide una pista, juega una mala o se sale dos veces de la línea.
 
 ### Salirse de la línea no es equivocarse
 
@@ -199,15 +206,16 @@ Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha
 | No está, pero Stockfish la ve bien | «Es jugable, aunque no es la línea que practicas» |
 | Stockfish la ve mala | Enseña la respuesta que la castiga y deja repetir |
 
-Cada partida guardada indicará qué apertura se jugó y en qué jugada se salió de ella.
+Cada partida guardada indica qué apertura se jugó y en qué jugada se salió de ella.
 
 **Se da por terminado cuando** se reconocen las 3865 líneas, también con otro orden de jugadas, y ninguna jugada que Stockfish vea bien se señala como error.
 
 ## 8. Bloque 3
 
-- **Finales básicos y progreso:** sin diseñar todavía.
+- **Finales básicos:** mate con dos torres, con dama y con torre, coronar un peón y aguantar tablas contra un peón, con tres posiciones cada uno. La máquina juega la mejor defensa y se avisa en cuanto se escapa el resultado. Superarlo con pistas no cuenta.
+- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, ejercicios resueltos, finales superados y líneas en repaso. Solo cuentan las partidas contra la máquina desde la posición inicial.
 - **Exportar:** una partida o todas en PGN, el formato de Lichess y Chess.com.
-- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas.
+- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los finales y el repaso de aperturas.
 
 ## 9. Más adelante: motor propio
 
@@ -217,6 +225,5 @@ El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor
 
 ## 10. Preguntas abiertas
 
-1. ¿Encaja el repertorio inicial de aperturas?
-2. Fran pidió «una sección donde pueda ver todas las partidas que he hecho, las…» y el mensaje se cortó. ¿Qué más quería ahí?
-3. ¿Dónde se desplegará? Hace falta una dirección con HTTPS para instalarla en el móvil. Conviene elegir un alojamiento gratuito al acabar el bloque 1.
+1. Fran pidió «una sección donde pueda ver todas las partidas que he hecho, las…» y el mensaje se cortó. ¿Qué más quería ahí?
+2. ¿Dónde se desplegará? Hace falta una dirección con HTTPS para instalarla en el móvil. De momento, Fran no quiere publicarla.

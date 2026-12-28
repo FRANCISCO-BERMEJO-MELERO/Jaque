@@ -7,6 +7,7 @@ Lee @PROYECTO.md antes de trabajar: reúne las decisiones, el diseño y los bloq
 - Habla siempre en español de España. Sé crítico sin ser borde.
 - Haz solo el bloque que se te pida. Lo marcado como «sin confirmar» se pregunta antes de construirlo; los detalles menores los decides tú y los cuentas.
 - Si una decisión o el diseño cambian, actualiza `PROYECTO.md` en el mismo commit. Describe cómo es el proyecto ahora, no su historia.
+- Antes de tocar un módulo, lee su parte en `docs/arquitectura.md`; para el decorado, `docs/escenarios.md`. Si cambia lo que cuentan, o lo que ve quien juega (`docs/uso.md`), actualízalos en el mismo commit.
 
 ## Código
 

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- El caballo es el de src/scene/flat.ts, como en el rótulo. Cabe en el círculo que respetan los móviles al recortar. -->
+  <path fill="#1b2238" d="M0 0h512v512H0z" />
+  <path fill="#141a2c" d="M256 0h256v256H256zM0 256h256v256H0z" />
+  <g transform="translate(78 80) scale(3.75)">
+    <path fill="#f2c14e" d="M41 20l3-11 10 9c19 4 31 19 31 42 0 9-2 17-4 25H29c0-13 6-19 14-27 4-4 5-7 5-11-5 5-11 6-16 8-5 2-6 8-11 8-6 0-11-5-10-11 1-7 7-11 10-19 3-8 10-12 20-13z" />
+    <path d="M61 30c8 7 12 17 12 29M32 35l5-2" fill="none" stroke="#141a2c" stroke-width="5" stroke-linecap="round" />
+  </g>
+</svg>

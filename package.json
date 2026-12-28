@@ -4,13 +4,22 @@
   "private": true,
   "license": "GPL-3.0-only",
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev": "node tools/prepare.ts && vite",
+    "build": "node tools/prepare.ts && vite build",
+    "preview": "vite preview"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "stockfish": "^19.0.2"
   }
 }
