@@ -63,6 +63,16 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
+### Cambios pedidos por Fran
+
+Sin empezar. Al terminar cada uno, se quita de aquí y se corrige lo que diga el resto del documento.
+
+- **Vista desde arriba:** figuras planas, como en un tablero normal, sin efecto 3D.
+- **Gráficos:** se ven muy pixelados y hay que mejorarlos.
+- **Menús:** le siguen pareciendo pobres y genéricos. El inicial tiene que ser más intuitivo y menos 3D.
+- **Valorar las jugadas:** al practicar y al revisar una partida, cada jugada lleva su valoración y comentarios (sección 6).
+- **Icono:** la aplicación necesita uno propio. El actual es un caballo pequeño y descentrado, de las figuras antiguas.
+
 ## 4. Decisiones técnicas
 
 - **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
@@ -152,6 +162,8 @@ Es preferible que el repaso calle a que corrija mal una jugada buena.
 Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de medio minuto. El resultado se guarda con la partida. En una prueba con 240 jugadas simuladas, sin el paso 3, Stockfish ligero detectó 24 de 35 errores graves y no tachó de grave ninguna de las 151 jugadas buenas. El árbitro fue la versión completa de Stockfish, así que la prueba le favorece.
 
 **Explicaciones con reglas propias [sin confirmar].** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
+
+**Valoración de cada jugada.** Fran quiere que, al practicar y al revisar, cada jugada se valore, también las buenas, y lleve comentarios. Las categorías, sus límites y si al practicar aparece al momento o al final están **[sin confirmar]**. Los errores graves siguen pasando por la comprobación doble de arriba, y ningún comentario da una razón que no se haya comprobado en el tablero.
 
 El reproductor permitirá saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios saldrán de esos mismos errores.
 
