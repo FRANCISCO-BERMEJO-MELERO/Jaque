@@ -120,7 +120,8 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 ### Los menús
 
-- El inicial es plano e intuitivo: a un lado, un diagrama con la partida a medias; al otro, lo que se puede hacer.
+- El inicial es como el de una consola: una fila de fichas y, detrás, una ilustración a toda pantalla que cambia con la elegida.
+- Cada ilustración es una escena propia, hecha con nuestras figuras y escenarios, que representa su opción: un duelo para jugar, dianas para los ejercicios, un libro para las aperturas. La de seguir es la partida a medias, en su tablero.
 - Rival, color y nombres se eligen ahí mismo, y se empieza sin pasar por otra pantalla. Se recuerda lo último elegido.
 - El resto de la interfaz lleva el mismo estilo y las mismas figuras planas.
 

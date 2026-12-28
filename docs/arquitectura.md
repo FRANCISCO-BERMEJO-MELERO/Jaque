@@ -160,9 +160,9 @@ Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por
 
 **Las lecciones.** Lo que se practica en el tablero sin ser una partida cumple `Lesson`, en `lessons.ts`: dice qué texto, botones y casillas enseñar y si se puede mover, y recibe las jugadas y los botones pulsados. `teach` la pone en el tablero sobre una partida que no se guarda, y `settle` deja el tablero como diga la lección. Al salir se cancela `table.signal`: hay que mirarlo después de cada espera.
 
-**El menú.** Es un diagrama (`#diagram`, que pinta `picture`) y, al lado, la partida nueva. `renderNew` dibuja el formulario a partir de `settings`, que recuerda lo elegido; cada cambio se guarda y lo vuelve a pintar. `offerGames` añade después la partida a medias y las últimas terminadas. «Mis partidas» usa el mismo diagrama para enseñar la que se señala.
+**El menú.** Las fichas (`#shelf`) y las ilustraciones (`#cover`) salen de `portada.ts`. `openMenu` lee las partidas y prepara lo que se cuenta de cada opción; `pick` elige una y cambia la ilustración, y `offerHtml` escribe su texto y sus botones. El formulario de partida nueva lo dibuja `renderNew` a partir de `settings`, que recuerda lo elegido.
 
-Mientras se ve el diagrama, `stage.resting` detiene el dibujo del tablero en 3D: no gasta batería y no pasa el tiempo.
+La opción «Seguir» no tiene ilustración: deja ver el tablero en 3D con la partida a medias. En las demás, y en las pantallas con diagrama (`#diagram`, que pinta `picture`), `stage.resting` detiene el dibujo del tablero: no gasta batería y no pasa el tiempo.
 
 Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel lateral abierto, el lienzo se encoge para que el tablero no quede tapado.
 
@@ -174,9 +174,12 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalización», sin el panel | Sí |
+| `src/ui/covers/*.webp` | A mano, desde `/tools/covers/` con `npm run dev`; las escenas están en `tools/covers/covers.ts` | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
 
-La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que repetir las miniaturas de los escenarios.
+La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que repetir las miniaturas de los escenarios y las ilustraciones del menú.
+
+**Ilustraciones del menú.** Hay dos por opción: apaisada y vertical (`-tall`). La página muestra un enlace por imagen. Guárdalas en otra carpeta y cópialas todas juntas al acabar: cada archivo nuevo en `src/` recarga la página.
 
 **Sin conexión.** El service worker guarda todos los archivos en la primera visita. Solo se registra en la versión compilada. La página se pide a la red para recibir las novedades; lo demás sale de lo guardado.
 
