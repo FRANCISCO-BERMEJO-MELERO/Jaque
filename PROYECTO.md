@@ -195,6 +195,8 @@ Es el [catálogo abierto de Lichess](https://github.com/lichess-org/chess-openin
 - **Estudiar:** fichas en tres partes, que se ven de una en una, con la idea, el plan de cada bando, los errores típicos y entre 5 y 10 líneas.
 - **Practicar:** guiada con una flecha, de memoria, o seguir jugando contra el rival al acabar la línea.
 
+**Aprendidas:** se marcan a mano, con una casilla en cada apertura, variante y línea, y cada una por su cuenta. La lista dice cuántas van y se puede filtrar por aprendidas o pendientes.
+
 Ver y practicar cubren todo el catálogo. Estudiar, solo las aperturas con ficha.
 
 **Repertorio inicial de fichas:** Italiana, defensa con 1… e5 y gambito de dama rehusado, más fichas breves contra la Siciliana, la Francesa y la Caro-Kann.
@@ -216,9 +218,9 @@ Cada partida guardada indica qué apertura se jugó y en qué jugada se salió d
 ## 8. Bloque 3
 
 - **Finales básicos:** mate con dos torres, con dama y con torre, coronar un peón y aguantar tablas contra un peón, con tres posiciones cada uno. La máquina juega la mejor defensa y se avisa en cuanto se escapa el resultado. Superarlo con pistas no cuenta.
-- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, ejercicios resueltos, finales superados y líneas en repaso. Solo cuentan las partidas contra la máquina desde la posición inicial.
+- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas. Solo cuentan las partidas contra la máquina desde la posición inicial.
 - **Exportar:** una partida o todas en PGN, el formato de Lichess y Chess.com.
-- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los finales y el repaso de aperturas.
+- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los finales, el repaso de aperturas y las aprendidas.
 
 ## 9. Más adelante: motor propio
 

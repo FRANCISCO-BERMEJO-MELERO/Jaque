@@ -73,6 +73,8 @@ Al entrar ves las 125 aperturas del catálogo, de la más a la menos estudiada, 
 
 Toca una para ver sus variantes, y una variante para ver sus líneas: son 3865 en total. También puedes avanzar con **Siguiente jugada**. El buscador encuentra por nombre en español o en inglés, por código (`B90`) o por jugadas (`e4 c5`). Las que dejan a un bando con desventaja de un peón o más llevan la etiqueta **Dudosa**.
 
+Marca la casilla **Aprendida** de las aperturas, variantes o líneas que ya domines. Cada una va por su cuenta: marcar la siciliana no marca sus variantes. En la lista ves cuántas llevas y puedes dejar solo las **Pendientes** o las **Aprendidas**.
+
 **Practicar con**, blancas o negras, repite la línea que tienes delante: primero con la jugada señalada y después **De memoria**. Al acabar puedes seguir jugando contra la máquina desde ahí.
 
 ### Fichas
@@ -99,7 +101,7 @@ Son cinco: mate con dos torres, con dama y con torre, coronar un peón y aguanta
 
 - **Resultados por nivel**, en partidas contra la máquina empezadas desde el principio.
 - **Errores por partida**, en las 20 últimas ya valoradas de al menos diez jugadas tuyas. Señala una columna para ver cuál es y tócala para abrirla.
-- **Práctica:** ejercicios resueltos, finales superados y líneas en repaso.
+- **Práctica:** ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas.
 
 ## Mis partidas
 
@@ -120,7 +122,7 @@ Las partidas están en el navegador de cada dispositivo. Para juntar las del mó
 1. En uno, pulsa **Guardar copia** y pasa el archivo al otro.
 2. En el otro, pulsa **Importar copia** y elige el archivo.
 
-Se juntan las dos listas, con sus valoraciones, ejercicios, finales y repaso de aperturas. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
+Se juntan las dos listas, con sus valoraciones, ejercicios, finales, repaso de aperturas y lo que has marcado como aprendido. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
 
 **Exportar en PGN** guarda todas las partidas en el formato de Lichess y Chess.com; el icono de descarga de cada una, solo esa.
 

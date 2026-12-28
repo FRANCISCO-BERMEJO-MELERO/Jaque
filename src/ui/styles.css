@@ -284,6 +284,17 @@ body:not([data-screen='play']) #play { display: none; }
 /* Una sola fila que se desliza: si no, las jugadas tapan las variantes. */
 .next { display: flex; gap: 0.4rem; padding-bottom: 0.4rem; overflow-x: auto; scrollbar-width: thin; }
 .next button { flex: none; min-width: 3.4rem; min-height: 2.75rem; padding: 0 0.7rem; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 600; font-size: 1.15rem; text-align: center; }
+/* Las casillas de lo aprendido. */
+.entry { display: flex; align-items: center; gap: 0.6rem; border-top: 1px solid var(--rule); }
+.entry .row { flex: 1; min-width: 0; border-top: 0; }
+.tick { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.6rem; min-width: 2.75rem; min-height: 2.75rem; font-weight: 600; }
+.entry .tick { justify-content: flex-end; }
+.tick::before { content: ''; width: 1.5rem; height: 1.5rem; box-shadow: inset 0 0 0 2px var(--fg); }
+.tick[aria-pressed='true']::before { background: var(--fg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l5 5L19 7' fill='none' stroke='%231b1b1b' stroke-width='3.5'/%3E%3C/svg%3E"); }
+.tally { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; margin-bottom: 0.6rem; }
+.tally p { flex: 1 0 auto; margin: 0; color: var(--soft); }
+.tally button { min-height: 2.6rem; font-weight: 600; }
+.tally [aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.3em; }
 /* Una fila por apertura: el nombre se lee de un vistazo y lo demás no compite con él. */
 .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.2rem; padding: 0.35rem 0; border-top: 1px solid var(--rule); }
 .row b { font-size: 1.4rem; line-height: 1.2; letter-spacing: -0.01em; }
