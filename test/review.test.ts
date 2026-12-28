@@ -7,6 +7,8 @@ import { drillsOf } from '../src/review/drills.ts';
 import { whyBad, whyGood } from '../src/review/reasons.ts';
 import { Reviewer, verdictOf, worstMoves } from '../src/review/review.ts';
 import type { Mark } from '../src/review/review.ts';
+import { faultsOf, topicOf } from '../src/review/topics.ts';
+import { chapterOf } from '../src/course/course.ts';
 import { Game, START_FEN, applyMove, parseFen, parseUci } from '../src/rules/index.ts';
 import type { Move, Position } from '../src/rules/index.ts';
 
@@ -40,6 +42,27 @@ test('cada motivo de una jugada mala se ve en el tablero', () => {
   assert.equal(bad('4k3/8/8/8/1n6/8/P7/R3K3 w Q - 0 1', 'a2a4', 'e1d2', 'b4c2 e1d2 c2a1'), 'Permite un ataque doble: Cc2+ ataca al rey y a la torre de a1.');
   assert.equal(bad('4kb2/8/8/8/8/2N5/7P/4K3 w - - 0 1', 'h2h3', 'e1e2', 'f8b4 e1e2 b4c3'), 'El caballo de c3 queda clavado contra el rey, y después Axc3 lo captura.');
   assert.equal(bad('3qk3/8/5b2/8/8/8/3N4/3K3R w - - 0 1', 'h1h2', 'd1c2', 'f6c3 h2h8 c3h8'), null);
+});
+
+test('cada motivo lleva a su capítulo del curso', () => {
+  const cases: readonly (readonly [chapter: string, ...Parameters<typeof bad>])[] = [
+    ['parar', 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2', 'g2g4', 'e2e4', 'd8h4'],
+    ['mate-dama', '6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'g1f1', 'a1a8', 'g7g6'],
+    ['sueltas', '4k3/8/8/r7/8/1N6/8/4K3 w - - 0 1', 'b3c5', 'b3d4', 'a5c5'],
+    ['sueltas', '4k3/8/8/3r4/8/2N5/8/4K3 w - - 0 1', 'e1f1', 'c3d5', 'd5d2'],
+    ['doble', '4k3/8/8/8/1n6/8/P7/R3K3 w Q - 0 1', 'a2a4', 'e1d2', 'b4c2 e1d2 c2a1'],
+    ['clavada', '4kb2/8/8/8/8/2N5/7P/4K3 w - - 0 1', 'h2h3', 'e1e2', 'f8b4 e1e2 b4c3'],
+  ];
+  for (const [chapter, ...played] of cases) assert.equal(topicOf(bad(...played)!), chapter);
+  for (const [text, chapter] of [['Había mate en 2 con Dh7+.', 'mate-sacrificio'], ['El rey queda expuesto: Dh4+ empieza una serie de jaques.', 'cuidar'], ['Txd5 ganaba material.', 'sueltas'], ['Era mejor Cf3.', undefined]] as const) assert.equal(topicOf(text), chapter);
+  for (const id of ['parar', 'mate-dama', 'mate-sacrificio', 'doble', 'clavada', 'cuidar', 'sueltas']) assert.ok(chapterOf(id), id);
+});
+
+test('solo cuentan los errores propios, también si empiezan las negras', () => {
+  const wrong = { verdict: 'blunder', comment: 'Permite mate en 1 con Dh4#.', chance: 0, loss: 60 } as Mark;
+  const one = (color: 'w' | 'b', startFen: string, mode = 'rival') => ({ mode, color, startFen, marks: [wrong, null, { ...wrong, verdict: 'inaccuracy' }] }) as unknown as SavedGame;
+  const black = START_FEN.replace(' w ', ' b ');
+  assert.deepEqual([faultsOf([one('w', START_FEN), one('b', black)]), faultsOf([one('b', START_FEN), one('w', START_FEN, 'duo')])], [{ parar: 2 }, {}]);
 });
 
 test('una pieza defendida o ya perdida no se achaca a la jugada', () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHAPTERS, basePassed, isReady, isUnlocked, matches, nextChapter, pawnRow, reviewTasks, skipTasks, wayOn } from '../src/course/course.ts';
+import { CHAPTERS, basePassed, isUnlocked, lessonKey, matches, nextChapter, pawnRow, reviewTasks, skipTasks, wayOn } from '../src/course/course.ts';
 import type { Learnt, Task } from '../src/course/course.ts';
 import { EMPTY, answerChapter, dueChapters, finishLesson, mergeStudy, readStudy } from '../src/games/study.ts';
 import { Game, parseUci } from '../src/rules/index.ts';
@@ -8,14 +8,17 @@ import type { Move } from '../src/rules/index.ts';
 import { TaskLesson, runRound } from '../src/ui/course.ts';
 import type { Lesson, Table } from '../src/ui/lessons.ts';
 
-const ready = CHAPTERS.filter(isReady);
 const learnt = (...ids: string[]): Learnt => ({ lessons: [], chapters: Object.fromEntries(ids.map((id) => [id, true])) });
 const base = CHAPTERS.slice(0, 8).map(({ id }) => id);
 
 test('las 64 casillas tienen capítulo y cada posición del curso se puede resolver', () => {
   assert.equal(CHAPTERS.length, 64);
   assert.equal(new Set(CHAPTERS.map(({ id }) => id)).size, 64);
-  for (const { id, lessons, exam } of ready) for (const { fen, steps } of [...exam, ...lessons.flatMap(({ tasks }) => tasks)]) {
+  for (const { id, lessons, exam } of CHAPTERS.slice(8)) {
+    assert.equal(exam.length, 6, id);
+    for (const { name, tasks } of lessons) assert.ok(tasks.length >= 6, `${id}: ${name}`);
+  }
+  for (const { id, lessons, exam } of CHAPTERS) for (const { fen, steps } of [...exam, ...lessons.flatMap(({ tasks }) => tasks)]) {
     const game = new Game(fen);
     for (const at of steps.keys()) {
       const move = wayOn(game.position, steps.slice(at));
@@ -26,8 +29,22 @@ test('las 64 casillas tienen capítulo y cada posición del curso se puede resol
   }
 });
 
+test('ninguna posición sale dos veces en las columnas', () => {
+  const fens = CHAPTERS.slice(8).flatMap(({ lessons, exam }) => [...exam, ...lessons.flatMap(({ tasks }) => tasks)]).map(({ fen }) => fen.split(' ').slice(0, 2).join(' '));
+  assert.equal(new Set(fens).size, fens.length);
+});
+
+test('todos los capítulos y lecciones sobreviven a guardarse y leerse', () => {
+  let study = EMPTY;
+  for (const one of CHAPTERS) {
+    one.lessons.forEach((_, i) => { study = finishLesson(study, lessonKey(one, i)); });
+    study = answerChapter(study, one.id, true, '2026-12-28');
+  }
+  assert.deepEqual(readStudy(JSON.parse(JSON.stringify(study))), study);
+});
+
 test('las demostraciones son jugadas legales', () => {
-  for (const { id, lessons } of ready) for (const { name, demo } of lessons) {
+  for (const { id, lessons } of CHAPTERS) for (const { name, demo } of lessons) {
     const game = new Game(demo.fen);
     for (const [, moves = ''] of demo.scenes) for (const step of moves.split(' ').filter(Boolean)) {
       const [move] = matches(game.position, step);
@@ -42,10 +59,10 @@ test('la primera fila abre las columnas y cada examen hace avanzar su peón', ()
   assert.deepEqual([isUnlocked(learnt(), tower!), isUnlocked(learnt(), loose!)], [true, false]);
   assert.equal(basePassed(learnt(...base)), true);
   assert.deepEqual([loose!, fork!].map((one) => isUnlocked(learnt(...base), one)), [true, false]);
-  assert.equal(nextChapter(learnt(...base)), loose);
+  assert.equal(nextChapter(learnt(...base)), CHAPTERS[8]);
   assert.deepEqual([pawnRow(learnt(...base), 1), pawnRow(learnt(...base, 'sueltas'), 1)], [1, 2]);
-  assert.equal(pawnRow(learnt(...ready.map(({ id }) => id)), 1), 8);
-  assert.equal(nextChapter(learnt(...ready.map(({ id }) => id))), undefined);
+  assert.equal(pawnRow(learnt(...CHAPTERS.map(({ id }) => id)), 1), 8);
+  assert.equal(nextChapter(learnt(...CHAPTERS.map(({ id }) => id))), undefined);
   assert.equal(new Set(skipTasks()).size, 8);
   assert.equal(new Set([...reviewTasks(loose!, 1), ...reviewTasks(loose!, 2)]).size, 6);
 });

@@ -1,6 +1,13 @@
 import { applyMove, isCapture, isInCheck, legalMoves, squareName, toUci } from '../rules/index.ts';
 import type { Move, PieceType, Position } from '../rules/index.ts';
+import { ATTACK } from './attack.ts';
 import { BASICS } from './basics.ts';
+import { DEFENCE } from './defence.ts';
+import { FINALS } from './finals.ts';
+import { MATES } from './mates.ts';
+import { PAWNS } from './pawns.ts';
+import { PIECES } from './pieces.ts';
+import { STRATEGY } from './strategy.ts';
 import { TACTICS } from './tactics.ts';
 
 /**
@@ -30,7 +37,7 @@ export interface Content {
   readonly lessons: readonly CourseLesson[];
   readonly exam: readonly Task[];
 }
-/** Una casilla del tablero de aprender. Sin contenido, aún está en preparación. */
+/** Una casilla del tablero de aprender. */
 export interface Chapter {
   readonly id: string;
   readonly name: string;
@@ -62,18 +69,16 @@ const PLAN: readonly (readonly string[])[] = [
   ['El centro', 'Casillas débiles', 'Ventaja de espacio', 'La peor figura', 'Hacer un plan', 'Dos debilidades', 'Profilaxis'],
   ['Mate con dama', 'Mate con torre', 'La regla del cuadrado', 'La oposición', 'Casillas clave', 'Alfiles y caballos', 'Finales de torres'],
 ];
-const WRITTEN: Readonly<Record<number, readonly Content[]>> = { 1: TACTICS };
+const WRITTEN: readonly (readonly Content[])[] = [MATES, TACTICS, ATTACK, DEFENCE, PAWNS, PIECES, STRATEGY, FINALS];
 
 /** Las 64 casillas, en el orden del tablero: la 0 es a1. */
 export const CHAPTERS: readonly Chapter[] = [
   ...BASE.map(({ id, name }, column) => ({ name, column, row: 0, ...BASICS.find((one) => one.id === id)! })),
   ...Array.from({ length: 56 }, (_, i): Chapter => {
     const [column, row] = [i % 8, Math.floor(i / 8) + 1];
-    const written = WRITTEN[column]?.[row - 1];
-    return { name: PLAN[column]![row - 1]!, column, row, id: written?.id ?? `${column}-${row}`, lessons: written?.lessons ?? [], exam: written?.exam ?? [] };
+    return { name: PLAN[column]![row - 1]!, column, row, ...WRITTEN[column]![row - 1]! };
   }),
 ];
-export const isReady = ({ exam }: Chapter): boolean => exam.length > 0;
 export const chapterOf = (id: string): Chapter | undefined => CHAPTERS.find((one) => one.id === id);
 
 /** Lo aprendido: las lecciones terminadas y los capítulos aprobados. */
@@ -93,8 +98,8 @@ export function pawnRow(learnt: Learnt, column: number): number {
 /** La primera fila está abierta desde el principio; en cada columna, hasta donde haya llegado su peón. */
 export const isUnlocked = (learnt: Learnt, one: Chapter): boolean =>
   one.row === 0 || isPassed(learnt, one) || (basePassed(learnt) && one.row <= pawnRow(learnt, one.column));
-/** Por dónde seguir: lo primero abierto y escrito que falte. */
-export const nextChapter = (learnt: Learnt): Chapter | undefined => CHAPTERS.find((one) => isReady(one) && !isPassed(learnt, one) && isUnlocked(learnt, one));
+/** Por dónde seguir: lo primero abierto que falte. */
+export const nextChapter = (learnt: Learnt): Chapter | undefined => CHAPTERS.find((one) => !isPassed(learnt, one) && isUnlocked(learnt, one));
 
 /** Una posición de cada capítulo de la primera fila, para quien ya sabe mover. */
 export const skipTasks = (): Task[] => CHAPTERS.slice(0, 8).map(({ exam }) => exam.at(-1)!);

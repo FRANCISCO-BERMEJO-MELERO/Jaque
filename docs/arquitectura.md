@@ -73,6 +73,8 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 ## Valoración: `src/review/`
 
+**`topics.ts`** dice qué capítulo del curso trata de cada error. Lo saca del comentario guardado, para que valga con partidas ya valoradas: si se cambia una frase de `whyBad`, hay que mirar `TOPICS`.
+
 `new Reviewer(motor, partida, posiciónInicial, señal).judge(n)` valora la jugada número `n` y devuelve un `Mark`: categoría, comentario, probabilidad de ganar de las blancas, puntos perdidos y la jugada mejor. Trabaja con una copia de la partida y analiza cada posición una sola vez.
 
 - **`review.ts`** decide la categoría. Los límites están en `LIMITS`, en puntos de probabilidad perdidos. Por encima del último se repite el análisis con cuatro veces más tiempo, y si no se confirma queda como `doubtful`. Permitir un mate en tres o menos es siempre un error, aunque la partida ya estuviera perdida: ahí la probabilidad apenas se mueve.
@@ -101,15 +103,16 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 
 ## Curso: `src/course/`
 
-- **`course.ts`** tiene los tipos, el temario (`PLAN`) y las cuentas: qué está abierto, dónde está cada peón y qué toca. Un capítulo sin contenido sale como «en preparación». Para escribir una columna, se añade su lista de `Content` a `WRITTEN`, en orden.
-- **`basics.ts`** es la primera fila y **`tactics.ts`**, la columna de táctica: textos y demostraciones.
-- **`positions.ts`** son las posiciones de táctica. Las elige `tools/course.ts` de la base de Lichess; cada regla de `RULES` comprueba su motivo, porque las etiquetas solas no bastan para enseñar.
+- **`course.ts`** tiene los tipos, el temario (`PLAN`) y las cuentas: qué está abierto, dónde está cada peón y qué toca. Cada columna es una lista de `Content` en `WRITTEN`, en orden.
+- **`basics.ts`** es la primera fila, y hay un fichero por columna (`mates.ts`, `tactics.ts`, `attack.ts`…) con sus textos y demostraciones. `build.ts` les pone las posiciones.
+- **`positions.ts`** son las posiciones de Lichess. Las elige `tools/course.ts`; cada regla de `tools/course-rules.ts` comprueba su motivo, porque las etiquetas solas no bastan para enseñar. Lo ya elegido no cambia al añadir una lección.
+- **`endgames.ts`** son posiciones con una sola jugada que conserva el resultado. Las busca `tools/endgames.ts` y las confirma la tabla de finales de Lichess.
 
 Una posición (`Task`) se resuelve en pasos, propios y del rival alternados. Un paso puede ser una jugada concreta o una condición, como «cualquier jaque»; la lista está en el comentario de `Task`. `matches` da las jugadas que lo cumplen y `wayOn`, una con la que aún se puede llegar al final: así se detecta la que vale por sí sola pero cierra el camino.
 
 Cuidado con las posiciones de un caballo o un alfil solos: son tablas y no se puede jugar. Por eso llevan un peón negro.
 
-Las demostraciones de táctica hay que comprobarlas con Stockfish antes de añadirlas. Lo que más falla es el mate en la última fila.
+Las demostraciones hay que comprobarlas con Stockfish antes de añadirlas. Lo que más falla es el mate en la última fila.
 
 `ui/course.ts` tiene la pantalla, `DemoLesson`, `TaskLesson` y `runRound`, que encadena las posiciones de una lección, un examen o un repaso. Los identificadores de los capítulos y el orden de sus lecciones son la clave con la que se guarda el progreso: no se cambian.
 
@@ -180,7 +183,8 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | Archivo | Quién lo genera | ¿En el repositorio? |
 | --- | --- | --- |
 | `src/openings/lines.ts` | `node tools/openings.ts carpeta`, a mano y solo si cambia el catálogo | Sí |
-| `src/challenges/levels.ts` y `src/course/positions.ts` | `node tools/challenges.ts fichero` y `node tools/course.ts fichero`, a mano. El segundo tarda unos dos minutos | Sí |
+| `src/challenges/levels.ts` y `src/course/positions.ts` | `node tools/challenges.ts fichero` y `node tools/course.ts fichero`, a mano. El segundo tarda unos cuatro minutos si se eligen todas | Sí |
+| `src/course/endgames.ts` | `node tools/endgames.ts`, a mano. Tarda más de media hora, porque la tabla limita las preguntas | Sí |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `public/icon.png` y `icon-192.png` | A mano: `public/icon.svg` a 512 y a 192 píxeles | Sí |
 | `public/fonts/` | Barlow, copiada del paquete `@fontsource/barlow` con su licencia, `OFL.txt` | Sí |

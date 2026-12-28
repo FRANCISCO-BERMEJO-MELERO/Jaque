@@ -66,7 +66,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas, los ejercicios, los retos y dos partes del curso (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
+Del bloque 2 están hechos la valoración de las jugadas, los ejercicios, los retos y el curso (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
 
 ## 4. Decisiones técnicas
 
@@ -200,9 +200,10 @@ El índice es un tablero: 64 casillas, 64 capítulos. La primera fila es cómo s
 - El examen no dice qué buscar ni da pistas, y permite un fallo. Se puede hacer sin pasar por las lecciones.
 - Las columnas se abren al aprobar la primera fila, entera o con una prueba de ocho posiciones.
 - Los capítulos aprobados vuelven a los 1, 3, 7 y 21 días, como las líneas de aperturas.
-- Las posiciones de táctica salen de la base de Lichess, y cada lección comprueba su motivo en el tablero. Las demás, y todas las demostraciones, se escriben a mano. Las de táctica se comprueban con Stockfish.
+- Las posiciones salen de la base de Lichess, y cada lección comprueba su motivo en el tablero. Las de los finales exactos, las fortalezas y los ahogados se buscan con una tabla de finales. La primera fila y todas las demostraciones se escriben a mano, y las de las columnas se comprueban con Stockfish.
+- Al revisar una partida, cada error lleva al capítulo que trata de él, y el capítulo dice cuántos errores de ese tema hay en las partidas propias.
 
-Están escritas la primera fila y la columna de táctica. El resto sale como «en preparación» y se hace por partes: son preferibles pocos capítulos buenos a muchos flojos. Los títulos que faltan son una propuesta **[sin confirmar]**.
+Están escritos los 64 capítulos. En peones, figuras y estrategia, la posición tiene el rasgo que se enseña y una sola jugada buena, pero a menudo la razón última es táctica. Falta comprobar jugando si la dificultad y el ritmo son los adecuados.
 
 ## 7. Bloque 2: aperturas
 
