@@ -106,7 +106,7 @@ Marca la casilla **Aprendida** de las aperturas, variantes o líneas que ya domi
 
 ### Fichas
 
-Hay seis: italiana, defensa con 1… e5, gambito de dama rehusado y, más breves, contra la siciliana, la francesa y la Caro-Kann. Cada una tiene tres partes: la idea con el plan de cada bando, sus líneas y los errores típicos. Toca una línea o un error para verlo en el tablero, y sus jugadas para recorrerlo.
+Hay dieciséis, de las aperturas que más se juegan. Cada una tiene tres partes: la idea con el plan de cada bando, sus líneas y los errores típicos. Toca una línea o un error para verlo en el tablero, y sus jugadas para recorrerlo.
 
 ### Repaso
 
