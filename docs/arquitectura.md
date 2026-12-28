@@ -8,7 +8,8 @@ TypeScript sin bibliotecas de interfaz ni de 3D. La única dependencia de ejecuc
 | --- | --- | --- |
 | `src/rules/` | Reglas del ajedrez, FEN, SAN y PGN | De nada |
 | `src/engine/` | Stockfish, el rival y las pistas | De nada |
-| `src/games/` | Qué se guarda de una partida y dónde | `rules`, y el tipo `Level` de `engine` |
+| `src/review/` | Valora las jugadas y las explica | `rules` y `engine` |
+| `src/games/` | Qué se guarda de una partida y dónde | `rules`, y los tipos `Level` de `engine` y `Mark` de `review` |
 | `src/scene/` | El tablero 3D | `rules` |
 | `src/ui/` | Menú, partida, repetición y personalización | De todas las anteriores |
 | `tools/` | Lo que se genera antes de compilar | `scene` |
@@ -59,6 +60,15 @@ Cada nivel, en `LEVELS`, tiene tres ajustes:
 | `maxLoss` | Lo máximo que puede perder en una jugada, en centésimas de peón |
 
 En las ocho primeras medias jugadas también el nivel máximo varía un poco, para no repetir siempre la misma partida.
+
+## Valoración: `src/review/`
+
+`new Reviewer(motor, partida, posiciónInicial, señal).judge(n)` valora la jugada número `n` y devuelve un `Mark`: categoría, comentario, probabilidad de ganar de las blancas, puntos perdidos y la jugada mejor. Trabaja con una copia de la partida y analiza cada posición una sola vez.
+
+- **`review.ts`** decide la categoría. Los límites están en `LIMITS`, en puntos de probabilidad perdidos. Por encima del último se repite el análisis con cuatro veces más tiempo, y si no se confirma queda como `doubtful`. Permitir un mate en tres o menos es siempre un error, aunque la partida ya estuviera perdida: ahí la probabilidad apenas se mueve.
+- **`reasons.ts`** busca el motivo: `whyBad` y `whyGood`. Cada uno se demuestra con las reglas sobre la línea del motor; si no se puede, devuelven `null` y solo se dice qué jugada era mejor. Para añadir otro hace falta una posición en `test/review.test.ts` en la que se cumpla y otra parecida en la que no.
+
+En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y `review`, las que falten de una terminada. Las dos usan `judging`, aparte de `search`, porque la respuesta del rival no debe cancelarlas; `leave` sí las cancela. `rate` se pide antes que la respuesta, y el motor atiende en orden. Mientras `review` avanza no se rehace la lista de jugadas: se añade cada signo en su sitio, para no comerse los toques.
 
 ## Escenario: `src/scene/`
 

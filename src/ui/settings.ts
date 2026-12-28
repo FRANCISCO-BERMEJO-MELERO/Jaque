@@ -10,14 +10,14 @@ export interface Settings {
   arena: ArenaName; tiles: TileName | 'propia'; figures: FigureName | 'propia'; hour: HourName;
   move: MoveStyle; capture: CaptureStyle; mate: MateStyle; camera: CameraStyle; follow: boolean;
   /** Lo último que se eligió en el menú. */
-  mode: 'rival' | 'duo'; side: 'w' | 'b' | 'random'; white: string; black: string; level: number;
+  mode: 'rival' | 'duo'; side: 'w' | 'b' | 'random'; white: string; black: string; level: number; rated: boolean;
 }
 const MEMORY = 'jaque-ajustes';
 const keys = <K extends string>(record: Readonly<Record<K, unknown>>): K[] => Object.keys(record) as K[];
 
 export const settings: Settings = {
   arena: 'selva', tiles: 'propia', figures: 'propia', hour: 'propia', move: 'caracter', capture: 'anicos', mate: 'onda',
-  camera: 'cine', follow: true, mode: 'rival', side: 'w', white: '', black: '', level: 2,
+  camera: 'cine', follow: true, mode: 'rival', side: 'w', white: '', black: '', level: 2, rated: false,
 };
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   arena: SCENE_NAMES, tiles: ['propia', ...keys(TILES)], figures: ['propia', ...keys(FIGURES)], hour: ['propia', ...keys(HOURS)],
