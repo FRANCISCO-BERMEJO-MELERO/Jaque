@@ -86,8 +86,8 @@ export class Reviewer {
     return { chance: winChance(line.score), line: readLine(positions[ply]!, line) };
   }
 
-  /** Valora la jugada número `ply`, contando desde 0. */
-  async judge(ply: number): Promise<Mark> {
+  /** Valora la jugada número `ply`, contando desde 0. Con `secret`, el comentario no desvela cuál era la buena. */
+  async judge(ply: number, { secret = false } = {}): Promise<Mark> {
     const { moves, positions } = this.#game;
     const move = moves[ply]!;
     const position = positions[ply]!;
@@ -110,7 +110,7 @@ export class Reviewer {
     const [best] = before.line;
     return {
       verdict,
-      comment: doubtful ? 'Los dos análisis no coinciden, así que no se valora.' : explain(position, move, verdict, before.line, reply.line, same),
+      comment: doubtful ? 'Los dos análisis no coinciden, así que no se valora.' : explain(position, move, verdict, before.line, reply.line, same, secret),
       chance: Math.round(position.turn === 'w' ? 100 - reply.chance : reply.chance),
       loss: Math.round(loss),
       ...(best && !same && !doubtful ? { best: toUci(best) } : {}),
@@ -134,15 +134,17 @@ function withMates(position: Position, move: Move, best: readonly Move[], reply:
   return verdict;
 }
 
-function explain(position: Position, move: Move, verdict: Verdict, best: readonly Move[], reply: readonly Move[], same: boolean): string {
+function explain(position: Position, move: Move, verdict: Verdict, best: readonly Move[], reply: readonly Move[], same: boolean, secret: boolean): string {
   if (legalMoves(position).length === 1) return 'Era la única jugada legal.';
   const other = best[0] ? toSan(position, best[0], 'es') : '';
   if (verdict === 'excellent' || verdict === 'good') {
     const reason = whyGood(position, move, reply);
     if (reason) return reason;
+    if (secret) return same ? 'Es la mejor jugada.' : 'Es una buena jugada.';
     if (same || !other) return 'Es la mejor jugada.';
     return verdict === 'excellent' ? `Tan buena como ${other}.` : `${other} era algo mejor.`;
   }
+  if (secret) return whyBad(position, move, [], reply) ?? 'Había algo mejor.';
   const reason = whyBad(position, move, best, reply);
   return [reason, reason?.includes(other) ? '' : `Era mejor ${other}.`].filter(Boolean).join(' ');
 }

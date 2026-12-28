@@ -7,12 +7,15 @@ import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
 import type { Color, Move, PieceType, Square } from '../rules/index.ts';
+import { drillsOf } from '../review/drills.ts';
 import { Reviewer, worstMoves } from '../review/review.ts';
 import type { Mark, Verdict } from '../review/review.ts';
 import type { ArenaName } from '../scene/arenas.ts';
 import { flatSymbols } from '../scene/flat.ts';
 import { Renderer } from '../scene/renderer.ts';
 import { Stage, calm } from '../scene/stage.ts';
+import { DrillLesson } from './lessons.ts';
+import type { Lesson, Table } from './lessons.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
 import { PIECE_NAMES, diagramHtml, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
@@ -47,6 +50,8 @@ let search: AbortController | null = null;
 /** La valoración en marcha. Va aparte porque la respuesta del rival no la cancela. */
 let judging: AbortController | null = null;
 let since = 0;
+/** Lo que se practica en el tablero, si no es una partida. */
+let lesson: Lesson | null = null;
 let clue: Move | null = null;
 /** Victorias seguidas de esta sesión entre las mismas dos personas. */
 let tally: Record<string, number> = {};
@@ -74,7 +79,7 @@ function dress(name: ArenaName): void {
 const arenaOf = (current: Game): ArenaName => (settings.follow ? openingScene(current) : undefined) ?? settings.arena;
 
 async function store(): Promise<void> {
-  if (!saved) return;
+  if (!saved || lesson) return;
   try {
     await saveGame(saved);
   } catch {
@@ -86,6 +91,7 @@ function leave(): void {
   moveOn();
   judging?.abort();
   judging = null;
+  lesson = null;
 }
 
 /** Deja de esperar lo que dependía de la posición anterior. */
@@ -121,10 +127,11 @@ function begin(options: NewGame): void {
   void navigator.storage?.persist?.();
 }
 
-const canPlay = (): boolean => replay === null && !over() && !isRival(game.position.turn);
+const canPlay = (): boolean => (lesson ? lesson.ready : true) && replay === null && !over() && !isRival(game.position.turn);
 
 async function play(move: Move, dropped = false): Promise<void> {
   if (!saved || over()) return;
+  if (lesson) return practise(move, dropped);
   moveOn();
   const mine = turn;
   const mover = game.position.turn;
@@ -185,7 +192,7 @@ async function finish(result: Result, mover: Color): Promise<void> {
 
 /** Si le toca a la máquina, busca su respuesta y la juega. */
 async function think(): Promise<void> {
-  if (!saved || over() || replay !== null || !isRival(game.position.turn)) return;
+  if (!saved || lesson || over() || replay !== null || !isRival(game.position.turn)) return;
   const mine = turn;
   const current = new AbortController();
   search = current;
@@ -209,7 +216,7 @@ async function think(): Promise<void> {
 const line = (): { startFen: string; moves: string[] } => ({ startFen: saved!.startFen, moves: game.moves.map(toUci) });
 
 function undo(): void {
-  if (!saved || replay !== null) return;
+  if (!saved || lesson || replay !== null) return;
   const count = undoCount(saved, game);
   if (count === 0) return;
   leave();
@@ -318,6 +325,13 @@ async function review(): Promise<void> {
 /** La valoración de la jugada que se ve y, al repasar, la gráfica y los errores que más costaron. */
 function drawNote(): void {
   if (!saved) return;
+  if (lesson) {
+    find('note').hidden = false;
+    find('chart').hidden = true;
+    document.body.classList.add('noted');
+    write(`${lesson.html}<div>${Object.entries(lesson.buttons).map(([name, text]) => `<button type="button" data-act="${name}">${text}</button>`).join('')}</div>`);
+    return;
+  }
   const { marks = [], rated, color, mode } = saved;
   const reviewing = replay !== null;
   const turnOf = (ply: number): Color => game.positions[ply]!.turn;
@@ -328,10 +342,9 @@ function drawNote(): void {
   document.body.classList.toggle('noted', !box.hidden);
   if (box.hidden) return;
 
-  const nameOf = (at: number): string => `${Math.floor(at / 2) + 1}${at % 2 ? '…' : '.'} ${game.notation('es')[at]}`;
   const parts: string[] = [];
   if (mark) {
-    parts.push(`<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span><small>${nameOf(ply)}</small></h3><p>${mark.comment}</p>`);
+    parts.push(`<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span><small>${nameOf(game, ply)}</small></h3><p>${mark.comment}</p>`);
   } else if (ply < 0) parts.push(`<p>${reviewing ? 'Avanza para ver la valoración de cada jugada.' : 'Aquí saldrá la valoración de cada jugada tuya.'}</p>`);
   else parts.push(`<p>${judging ? 'Valorando la jugada…' : 'Esta jugada está sin valorar.'}</p>`);
 
@@ -342,17 +355,12 @@ function drawNote(): void {
     if (failed && mode === 'rival' && turnOf(ply) === color) buttons.push('<button type="button" data-go="retry">Reintentar</button>');
     if (!judging) {
       const worst = worstMoves(marks, turnOf, mode === 'duo' ? null : color);
-      if (worst.length > 0) parts.push(`<p class="worst"><span>Lo que más costó:</span> ${worst.map((at) => `<button type="button" data-at="${at + 1}" ${at === ply ? 'aria-current="true"' : ''}>${nameOf(at)}</button>`).join('')}</p>`);
+      if (worst.length > 0) parts.push(`<p class="worst"><span>Lo que más costó:</span> ${worst.map((at) => `<button type="button" data-at="${at + 1}" ${at === ply ? 'aria-current="true"' : ''}>${nameOf(game, at)}</button>`).join('')}</p>`);
       else if (marks.length > 0 && marks.every(Boolean)) parts.push('<p class="worst">Sin errores que destacar.</p>');
     }
   }
   if (buttons.length > 0) parts.push(`<div>${buttons.join('')}</div>`);
-  const html = parts.join('');
-  const verdict = find('verdict');
-  if (verdict.dataset.html !== html) {
-    verdict.dataset.html = html;
-    verdict.innerHTML = html;
-  }
+  write(parts.join(''));
 
   const chart = find('chart');
   chart.hidden = !reviewing;
@@ -365,6 +373,20 @@ function drawNote(): void {
   const here = replay! / count * 100;
   chart.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${area}<line class="half" x1="0" x2="100" y1="50" y2="50" />${faults}<line class="here" x1="${here}" x2="${here}" y1="0" y2="100" /></svg>${judging ? `<small>Valorando ${done + 1} de ${count}</small>` : ''}`;
   chart.ariaLabel = mark ? `Las blancas tienen un ${mark.chance} % de probabilidad de ganar` : 'Gráfica de la partida';
+}
+
+/** «4. Cxe5» o «4… Dg5». */
+function nameOf(one: Game, ply: number): string {
+  const { turn: mover, fullmoveNumber } = one.positions[ply]!;
+  return `${fullmoveNumber}${mover === 'w' ? '.' : '…'} ${one.notation('es')[ply]}`;
+}
+
+/** Escribe la nota solo si cambia: rehacerla sin motivo se comería los toques en sus botones. */
+function write(html: string): void {
+  const verdict = find('verdict');
+  if (verdict.dataset.html === html) return;
+  verdict.dataset.html = html;
+  verdict.innerHTML = html;
 }
 
 /** Vuelve a la posición de la jugada fallada para jugar otra, con valoración. */
@@ -382,6 +404,93 @@ function unrate(): void {
   remember({ rated: false });
   void store();
   refresh();
+}
+
+// Lecciones
+
+/** Pone una lección en el tablero. La partida que la sostiene no se guarda. */
+async function teach(next: Lesson): Promise<void> {
+  leave();
+  saved = createGame({ mode: 'rival', color: next.color, level: null, startFen: next.startFen, names: { [next.color]: 'Tú', [opposite(next.color)]: 'Rival' } as Record<Color, string> });
+  game = new Game(next.startFen);
+  replay = null;
+  lesson = next;
+  const current = new AbortController();
+  judging = current;
+  const table: Table = {
+    engine, game, startFen: next.startFen, signal: current.signal,
+    play: (move) => animate(move),
+    back: (count) => {
+      for (let i = 0; i < count; i++) game.undo();
+    },
+    draw: () => { if (!current.signal.aborted) settle(); },
+  };
+  stage.active = true;
+  showArena(arenaOf(game));
+  show('play');
+  stage.set(game.position, null, canPlay());
+  void stage.sit(next.color);
+  refresh();
+  await next.start(table);
+  if (!current.signal.aborted) settle();
+}
+
+/** Deja el tablero como dice la lección. */
+function settle(): void {
+  stage.go(game.position, game.moves.at(-1) ?? null, canPlay());
+  stage.hint(...lesson!.arrow);
+  refresh();
+}
+
+async function animate(move: Move, dropped = false): Promise<void> {
+  game.play(move);
+  refresh();
+  await stage.play(move, { playable: false, dropped, plain: true });
+}
+
+async function practise(move: Move, dropped: boolean): Promise<void> {
+  const current = lesson;
+  await animate(move, dropped);
+  if (current !== lesson) return;
+  try {
+    await current!.moved(move);
+  } catch {
+    if (current === lesson) say('Stockfish no responde');
+  }
+}
+
+/** Empieza por el primer ejercicio pendiente. `after` es el que se acaba de dejar, para no repetirlo seguido. */
+async function drill(after?: string): Promise<void> {
+  const from = screen;
+  let games: SavedGame[] = [];
+  try {
+    games = await listGames();
+  } catch { /* Sin partidas guardadas no hay ejercicios. */ }
+  if (screen !== from) return;
+  const all = drillsOf(games);
+  const pending = all.filter(({ solved }) => !solved);
+  if (pending.length === 0) {
+    if (from === 'play') home();
+    const answer = await ask(all.length > 0 ? `<h2>Todos resueltos</h2><p>Saldrán más cuando repases otra partida. Llevas ${plural(all.length, 'ejercicio', 'ejercicios')}.</p>`
+      : '<h2>Aún no hay ejercicios</h2><p>Salen de tus fallos contra la máquina. Abre una partida terminada, espera a que se valore y vuelve.</p>',
+    all.length > 0 ? { again: 'Repetirlos', close: 'Cerrar' } : { games: 'Mis partidas', close: 'Cerrar' });
+    if (answer === 'games') void showGames();
+    if (answer === 'again') {
+      await Promise.all(games.filter(({ solved }) => solved?.length).map((one) => saveGame({ ...one, solved: [] })));
+      void drill();
+    }
+    return;
+  }
+  const keyOf = (one: { id: string; ply: number }): string => `${one.id} ${one.ply}`;
+  const next = pending[(pending.findIndex((one) => keyOf(one) === after) + 1) % pending.length]!;
+  const source = games.find(({ id }) => id === next.id)!;
+  void teach(new DrillLesson(next, {
+    failed: nameOf(openGame(source), next.ply),
+    left: pending.length,
+    sayMark: (mark) => `${mark.verdict === 'excellent' || mark.verdict === 'good' ? '' : `<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span></h3>`}<p>${mark.comment}</p>`,
+    onSolved: () => void saveGame({ ...source, solved: [...source.solved ?? [], next.ply] }).catch(() => say('No se ha podido guardar el progreso')),
+    onNext: () => void drill(keyOf(next)),
+  }));
 }
 
 // Repetición
@@ -443,13 +552,16 @@ function refresh(): void {
   plate('far', opposite(near));
   plate('near', near);
   const at = replay ?? game.moves.length;
-  find('moves').innerHTML = game.notation('es').map((text, index) =>
-    `${index % 2 === 0 ? `<span>${index / 2 + 1}.</span>` : ''}<button type="button" data-at="${index + 1}" ${replay === null ? 'disabled' : ''} ${index + 1 === at ? 'aria-current="true"' : ''}>${text}${saved!.marks?.[index] ? signHtml(saved!.marks[index]) : ''}</button>`).join('');
+  const { turn: opener, fullmoveNumber } = game.positions[0]!;
+  // Si empezaron las negras, su primera jugada va en su columna.
+  const skip = opener === 'b' ? 1 : 0;
+  find('moves').innerHTML = (skip && game.moves.length > 0 ? `<span>${fullmoveNumber}.</span><span>…</span>` : '') + game.notation('es').map((text, index) =>
+    `${(index + skip) % 2 === 0 ? `<span>${fullmoveNumber + (index + skip) / 2}.</span>` : ''}<button type="button" data-at="${index + 1}" ${replay === null ? 'disabled' : ''} ${index + 1 === at ? 'aria-current="true"' : ''}>${text}${saved!.marks?.[index] ? signHtml(saved!.marks[index]) : ''}</button>`).join('');
   drawNote();
   const { status } = game;
-  find('status').textContent = saved.result ? (({ title, detail }) => `${title} ${detail}`)(describeResult(saved.result, saved.names))
+  find('status').textContent = lesson ? lesson.title : saved.result ? (({ title, detail }) => `${title} ${detail}`)(describeResult(saved.result, saved.names))
     : `${status.kind === 'playing' && status.check ? 'Jaque. ' : ''}Juegan ${SIDES[game.position.turn]}`;
-  document.body.dataset.mode = replay !== null ? 'replay' : saved.mode;
+  document.body.dataset.mode = lesson ? 'lesson' : replay !== null ? 'replay' : saved.mode;
   find<HTMLButtonElement>('undo').disabled = replay !== null || undoCount(saved, game) === 0;
   find<HTMLButtonElement>('hint').disabled = !canPlay() || search !== null;
   label('hint', clue ? 'Ver la jugada' : 'Pista');
@@ -568,6 +680,7 @@ async function offerGames(): Promise<void> {
   resume.hidden = true;
   delete find('diagram').dataset.go;
   find('recent').replaceChildren();
+  find('pending').textContent = '';
   picture();
   let games: SavedGame[];
   try {
@@ -587,6 +700,8 @@ async function offerGames(): Promise<void> {
     resume.querySelector('b')!.textContent = latest.mode === 'duo' ? `Le toca a ${latest.names[mover]}` : mover === latest.color ? 'Te toca mover' : 'Le toca a tu rival';
     resume.querySelector('small')!.textContent = `${latest.mode === 'duo' ? `${latest.names.w} contra ${latest.names.b}` : `Contra ${LEVELS[latest.level!].name}`}, ${plural(Math.ceil(latest.moves.length / 2), 'jugada', 'jugadas')}. ${when(latest.created)}`;
   }
+  const pending = drillsOf(games).filter(({ solved }) => !solved).length;
+  find('pending').textContent = pending > 0 ? String(pending) : '';
   const done = games.filter(({ result }) => result).slice(0, 3);
   if (done.length > 0) find('recent').innerHTML = `<h2>Últimas partidas</h2>${done.map((one) => `<button type="button" data-open="${one.id}">
     <span class="score ${outcome(one)}">${points(one)}</span><b>${one.mode === 'duo' ? `${escape(one.names.w)} contra ${escape(one.names.b)}` : `Contra ${LEVELS[one.level!].name}`}</b><small>${when(one.created)}</small></button>`).join('')}`;
@@ -735,7 +850,7 @@ async function openSaved(id: string): Promise<void> {
 
 function listen(): void {
   const actions: Record<string, () => void> = {
-    games: () => void showGames(), settings: showSettings, back,
+    games: () => void showGames(), drills: () => void drill(), settings: showSettings, back,
     resume: () => void openSaved(find('resume').dataset.id!),
     menu: home,
     undo, hint: () => void help(), resign: () => void giveUp('resign'), draw: () => void giveUp('draw'),
@@ -757,7 +872,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-tab],[data-set]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-tab],[data-set],[data-act]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -765,7 +880,8 @@ function listen(): void {
       void seek(Math.round((event.clientX - left) / width * game.moves.length));
     }
     if (!target) return;
-    const { go, at, open, delete: gone, tab: nextTab, set } = target.dataset;
+    const { go, at, open, delete: gone, tab: nextTab, set, act } = target.dataset;
+    if (act) void lesson?.act(act);
     if (go) actions[go]?.();
     else if (at) { stop(); void seek(Number(at)); }
     else if (open) void openSaved(open);
