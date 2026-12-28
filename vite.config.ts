@@ -27,7 +27,8 @@ self.addEventListener('fetch', (event) => {
   // La página se pide a la red para recibir las novedades; lo demás sale de lo guardado.
   event.respondWith(request.mode === 'navigate'
     ? fetch(request).catch(() => caches.match('./'))
-    : caches.match(request).then((found) => found ?? fetch(request)));
+    // Muchos servidores mandan «Vary: Origin» y, sin esto, lo guardado no se reconocería. Los archivos son los mismos para todos.
+    : caches.match(request, { ignoreVary: true }).then((found) => found ?? fetch(request)));
 });
 `,
     });
