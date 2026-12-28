@@ -248,7 +248,7 @@ async function giveUp(kind: 'resign' | 'draw'): Promise<void> {
 
 const VERDICTS: Readonly<Record<Verdict, readonly [name: string, sign: string]>> = {
   excellent: ['Excelente', '★'], good: ['Buena', '✓'], inaccuracy: ['Imprecisión', '?!'],
-  mistake: ['Error', '?'], blunder: ['Error grave', '??'], doubtful: ['Dudosa', '·'],
+  mistake: ['Error', '?'], blunder: ['Error grave', '??'], doubtful: ['Dudosa', '·'], neutral: ['Sin nota', '–'],
 };
 const signHtml = ({ verdict }: Mark): string => `<i class="mark ${verdict}" title="${VERDICTS[verdict][0]}">${VERDICTS[verdict][1]}</i>`;
 

@@ -170,6 +170,7 @@ Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de
 **Valoración de cada jugada.** Al practicar y al revisar, cada jugada se valora, también las buenas, y lleva comentarios.
 
 - Categorías, según los puntos de probabilidad de ganar que se pierden: excelente (menos de 2), buena (menos de 6), imprecisión (menos de 12), error (menos de 20) y error grave.
+- Con la partida decidida (90 % o más para un lado, unos seis peones), lo que saldría excelente o buena queda «sin nota», salvo la mejor jugada y los mates: ahí nada mueve la probabilidad, ni regalar la dama. Tampoco tiene nota la única jugada legal.
 - Permitir un mate en tres jugadas o menos es siempre un error; dejarlo pasar, al menos una imprecisión.
 - Practicar es jugar contra la máquina con el interruptor «Con valoración»: la nota sale al momento y se puede apagar.
 - En las partidas normales solo aparece al revisarlas.

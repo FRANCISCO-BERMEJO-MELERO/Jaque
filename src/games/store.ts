@@ -1,3 +1,4 @@
+import { settle } from '../review/review.ts';
 import type { SavedGame } from './record.ts';
 
 const promised = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
@@ -25,5 +26,7 @@ export const deleteGame = async (id: string): Promise<void> => { await promised(
 /** Todas las partidas: primero las que están a medias y, dentro de cada grupo, las más recientes. */
 export async function listGames(): Promise<SavedGame[]> {
   const games = await promised<SavedGame[]>((await table('readonly')).getAll());
-  return games.sort((a, b) => Number(a.result !== null) - Number(b.result !== null) || b.created - a.created);
+  // Las partidas valoradas antes de que existiera «sin nota» se corrigen al leerlas.
+  const settled = games.map((game) => (game.marks ? { ...game, marks: game.marks.map((mark, ply) => mark && settle(mark, (ply % 2 === 0) === (game.startFen.split(' ')[1] === 'w') ? 'w' : 'b')) } : game));
+  return settled.sort((a, b) => Number(a.result !== null) - Number(b.result !== null) || b.created - a.created);
 }

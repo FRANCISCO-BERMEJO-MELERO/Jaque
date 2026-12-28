@@ -78,6 +78,7 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 `new Reviewer(motor, partida, posiciónInicial, señal).judge(n)` valora la jugada número `n` y devuelve un `Mark`: categoría, comentario, probabilidad de ganar de las blancas, puntos perdidos y la jugada mejor. Trabaja con una copia de la partida y analiza cada posición una sola vez.
 
 - **`review.ts`** decide la categoría. Los límites están en `LIMITS`, en puntos de probabilidad perdidos. Por encima del último se repite el análisis con cuatro veces más tiempo, y si no se confirma queda como `doubtful`. Permitir un mate en tres o menos es siempre un error, aunque la partida ya estuviera perdida: ahí la probabilidad apenas se mueve.
+- **`settle`**, en `review.ts`, deja en `neutral` lo que no se puede juzgar porque la partida ya está decidida. `listGames` la pasa también al leer, para corregir las partidas valoradas antes. La diferencia en peones no sirve para afinar ahí: de 25 pérdidas grandes que Stockfish ligero vio dos veces, el completo solo confirmó 16.
 - **`reasons.ts`** busca el motivo: `whyBad` y `whyGood`. Cada uno se demuestra con las reglas sobre la línea del motor; si no se puede, devuelven `null` y solo se dice qué jugada era mejor. Para añadir otro hace falta una posición en `test/review.test.ts` en la que se cumpla y otra parecida en la que no.
 
 - **`drills.ts`** saca los ejercicios de las partidas valoradas: los errores propios contra la máquina, sin repetir posiciones. Lo resuelto se anota en `solved`, dentro de la partida de la que salió.

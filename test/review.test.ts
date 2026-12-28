@@ -5,7 +5,7 @@ import { addMark, createGame, updateGame } from '../src/games/record.ts';
 import type { SavedGame } from '../src/games/record.ts';
 import { drillsOf } from '../src/review/drills.ts';
 import { whyBad, whyGood } from '../src/review/reasons.ts';
-import { Reviewer, verdictOf, worstMoves } from '../src/review/review.ts';
+import { Reviewer, settle, verdictOf, worstMoves } from '../src/review/review.ts';
 import type { Mark } from '../src/review/review.ts';
 import { faultsOf, topicOf } from '../src/review/topics.ts';
 import { chapterOf } from '../src/course/course.ts';
@@ -126,6 +126,22 @@ test('permitir un mate corto es un error aunque la partida ya estuviera perdida'
     ? { score: { kind: 'mate', value: 1 }, moves: ['d8h4'] } : cp(-1200, 'e2e4')));
   const mark = await new Reviewer(engine, game, START_FEN, never).judge(2);
   assert.deepEqual([mark.verdict, mark.comment], ['mistake', 'Permite mate en 1 con Dh4#. Era mejor e4.']);
+});
+
+test('con la partida decidida no hay «excelente», salvo la mejor jugada o un mate', async () => {
+  const lost = (loss: number, best = 'd2d4') => fakeEngine(({ moves }) => (moves.length ? cp(900 + loss, 'e7e5') : cp(-900, best))).engine;
+  const judge = async (engine: Stockfish) => (await new Reviewer(engine, afterE4(), START_FEN, never).judge(0)).verdict;
+  assert.deepEqual([await judge(lost(20)), await judge(lost(1200)), await judge(lost(20, 'e2e4'))], ['neutral', 'neutral', 'excellent']);
+  // Pasar de igualado a perdido sigue siendo un error grave, y de ganado a igualado también.
+  assert.equal(await judge(fakeEngine(({ moves }) => (moves.length ? cp(900, 'e7e5') : cp(0, 'd2d4'))).engine), 'blunder');
+  assert.equal(await judge(fakeEngine(({ moves }) => (moves.length ? cp(0, 'e7e5') : cp(900, 'd2d4'))).engine), 'blunder');
+
+  const mark: Mark = { verdict: 'excellent', comment: 'Tan buena como d4.', chance: 95, loss: 1, best: 'd2d4' };
+  assert.deepEqual([settle(mark, 'w').verdict, settle(mark, 'b').verdict, settle({ ...mark, chance: 50 }, 'w').verdict], ['neutral', 'neutral', 'excellent']);
+  assert.equal(settle({ ...mark, comment: 'Jaque mate.' }, 'w').verdict, 'excellent');
+  assert.equal(settle({ ...mark, chance: 50, comment: 'Era la única jugada legal.' }, 'w').verdict, 'neutral');
+  // Volver a pasarla no la cambia: se hace cada vez que se lee.
+  assert.deepEqual(settle(settle(mark, 'w'), 'w'), settle(mark, 'w'));
 });
 
 test('las categorías y los errores que más costaron', () => {

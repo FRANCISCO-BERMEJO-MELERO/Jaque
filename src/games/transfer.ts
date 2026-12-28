@@ -33,7 +33,7 @@ export const allToPgn = (games: readonly SavedGame[]): string => games.flatMap((
 
 export const toBackup = (games: readonly SavedGame[], study: Study): string => JSON.stringify({ app: APP, version: VERSION, games, study });
 
-const VERDICTS: readonly Verdict[] = ['excellent', 'good', 'inaccuracy', 'mistake', 'blunder', 'doubtful'];
+const VERDICTS: readonly Verdict[] = ['excellent', 'good', 'inaccuracy', 'mistake', 'blunder', 'doubtful', 'neutral'];
 const REASONS: readonly Result['reason'][] = ['checkmate', 'resignation', 'agreement', 'stalemate', 'insufficient-material', 'threefold-repetition', 'fifty-moves'];
 type Loose = Readonly<Record<string, unknown>>;
 const isObject = (value: unknown): value is Loose => typeof value === 'object' && value !== null;
