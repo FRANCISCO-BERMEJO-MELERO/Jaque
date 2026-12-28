@@ -371,7 +371,8 @@ export class Board {
     const add = (square: Square, name: string): void => { names.set(square, `${names.get(square) ?? ''} ${name}`); };
     if (this.#last) for (const at of [this.#last.from, this.#last.to]) add(at, 'last');
     if (!this.#flying && isInCheck(position)) add(position.board.findIndex((piece) => piece?.type === 'k' && piece.color === position.turn), 'check');
-    this.#hint.forEach((at, i) => add(at, i === 0 ? 'chosen' : 'target'));
+    // Debajo de una figura el punto no se vería: ahí va el marco.
+    this.#hint.forEach((at, i) => add(at, i === 0 || this.#position!.board[at] ? 'chosen' : 'target'));
     if (this.#selected !== null) add(this.#selected, 'chosen');
     for (const move of this.#moves) if (!goals.has(move.to)) {
       // Al coronar hay cuatro jugadas a la misma casilla.

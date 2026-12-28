@@ -306,6 +306,34 @@ body:not([data-screen='play']) #play { display: none; }
 #verdict .stars i:nth-child(3) { animation-delay: 320ms; }
 @keyframes star { from { transform: scale(0) rotate(-90deg); } }
 
+/* Curso: los 64 capítulos son un tablero, y lo que se cuenta del elegido va al lado. */
+[data-tone][data-screen='course'] #page { right: 0; padding-right: var(--edge); }
+[data-screen='course'] #board { display: none; }
+[data-screen='course'] .body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 3rem; padding-bottom: 1rem; overflow: visible; }
+[data-screen='course'] #page h2 { margin-bottom: 1rem; }
+.panel { overflow-y: auto; padding: 0 0.5rem 1rem 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+.panel h3 { margin: 0.1em 0 0.35em; font-size: clamp(2.2rem, 4.2vw, 4rem); padding-bottom: 0.06em; }
+.panel .where { color: var(--soft); font-weight: 600; }
+.panel > .primary { margin: 0.4rem 0 1.2rem; }
+.panel .row b { font-size: 1.3rem; }
+.extra { display: grid; justify-items: start; margin-top: 0.8rem; }
+/* Arriba, el tablero llega hasta la altura del título: ahí no hay nada más. */
+.atlas { --side: min(100dvh - 4.8rem, 47.5vw); width: var(--side); align-self: end; margin-top: -9rem; }
+.squares { display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); height: var(--side); }
+.squares button { --back: #35322e; --fill: var(--yellow); --done: 0%; position: relative; display: grid; place-items: center; min-height: 0; overflow: hidden; color: var(--ink); background: linear-gradient(0deg, var(--fill) var(--done), transparent 0) var(--back); }
+.squares button:is(:nth-child(16n + 2), :nth-child(16n + 4), :nth-child(16n + 6), :nth-child(16n + 8), :nth-child(16n + 9), :nth-child(16n + 11), :nth-child(16n + 13), :nth-child(16n + 15)) { --back: #272523; --fill: #cfa93a; }
+.squares .ready { --back: #fbf8f0; }
+.squares .ready:is(:nth-child(16n + 2), :nth-child(16n + 4), :nth-child(16n + 6), :nth-child(16n + 8), :nth-child(16n + 9), :nth-child(16n + 11), :nth-child(16n + 13), :nth-child(16n + 15)) { --back: #aaa396; }
+.squares .ready.shut { --back: #6d6a66; }
+.squares .ready.shut:is(:nth-child(16n + 2), :nth-child(16n + 4), :nth-child(16n + 6), :nth-child(16n + 8), :nth-child(16n + 9), :nth-child(16n + 11), :nth-child(16n + 13), :nth-child(16n + 15)) { --back: #57534e; }
+.squares [aria-current] { outline: 5px solid var(--red); outline-offset: -5px; }
+.squares :focus-visible { box-shadow: inset 0 0 0 8px var(--paper); }
+.squares .shade { width: calc(var(--side) * 0.095); height: calc(var(--side) * 0.095); }
+.squares b { font-size: calc(var(--side) * 0.05); font-weight: 900; letter-spacing: -0.06em; }
+.squares .pawn { width: calc(var(--side) * 0.108); height: calc(var(--side) * 0.108); }
+.squares button:has(.pawn) { overflow: visible; }
+.files { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 0.4rem; color: var(--soft); font-size: 0.95rem; font-weight: 600; text-align: center; }
+
 /* Aperturas */
 #search { width: 100%; height: 3rem; padding: 0 0.9rem; border: 0; border-radius: 0; background: var(--fg); color: var(--bg); }
 #search::placeholder { color: inherit; opacity: 0.65; }
@@ -458,6 +486,9 @@ body:not([data-screen='play']) #play { display: none; }
   #page { padding-top: 0.4rem; }
   #page header { display: flex; align-items: center; gap: 1.2rem; }
   #page h2 { margin: 0 0 0.4rem; font-size: 2.3rem; }
+  /* No caben, y el panel ya dice de qué columna es la casilla. */
+  .files { display: none; }
+  .atlas { --side: min(100dvh - 2.6rem, 47.5vw); }
   #foe { margin: 0.5rem 0; font-size: 1rem; }
   .levels .shade { width: 3rem; margin-bottom: 0; }
   .players .shade { display: none; }
@@ -520,6 +551,14 @@ body:not([data-screen='play']) #play { display: none; }
   #board { top: var(--head); right: calc((100vw - var(--board)) / 2); }
   :is([data-screen='openings'], [data-screen='settings']) #page header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; height: calc(var(--head) - 0.4rem); margin-bottom: calc(var(--board) + 0.9rem); }
   :is([data-screen='openings'], [data-screen='settings']) #page h2 { margin: 0; font-size: min(11.5vw, 3.4rem); }
+  [data-screen='course'] #page header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+  [data-screen='course'] #page h2 { margin: 0; font-size: min(11.5vw, 3.4rem); }
+  [data-screen='course'] .body { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.7rem; overflow: hidden auto; }
+  .atlas { --side: min(100vw - 2rem, 50dvh); align-self: center; margin: 0; }
+  .files { justify-items: center; font-size: 0.8rem; line-height: 1; }
+  .files span { writing-mode: vertical-rl; }
+  .panel { overflow: visible; padding-right: 0; }
+  .panel h3 { font-size: 2.4rem; }
   /* El cartel de cada mundo va al pie de su camino, que es por donde se entra. */
   .world { --step: 5.5rem; display: flex; flex-direction: column-reverse; gap: 0; }
   .world > .shade { left: auto; right: -5rem; width: 22rem; height: 22rem; }
@@ -612,6 +651,8 @@ body:not([data-screen='play']) #play { display: none; }
   .tag { font-size: 1.9rem; }
   [data-tone='white'] #black .giant { transform: translateY(0) scale(0.25); }
   .inside nav small { display: none; }
+  .inside nav { gap: 0; margin-top: 0.4rem; }
+  .inside nav button { min-height: 2.5rem; font-size: 1.15rem; }
   #page h2 { margin-bottom: 0.6rem; font-size: 10.8vw; }
   .players label { padding: 0.5rem 0.8rem 0.8rem; }
   .players .shade { width: 4rem; }

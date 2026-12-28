@@ -7,7 +7,7 @@ El menú tiene dos mitades y una franja. El color dice dónde estás en toda la 
 | Color | Qué hay |
 | --- | --- |
 | Blanco | **Jugar:** seguir la última partida, contra la máquina o dos jugadores |
-| Negro | **Aprender:** retos, ejercicios, aperturas y finales, con lo que tienes pendiente hoy |
+| Negro | **Aprender:** curso, retos, ejercicios, aperturas y finales, con lo que tienes pendiente hoy |
 | Rojo | **Lo tuyo:** mis partidas, progreso y personalizar |
 
 Con el ratón, señala una mitad para abrirla; con el dedo, tócala. Dentro de una sección, la otra mitad se queda en una franja: tócala para cambiar de lado.
@@ -67,6 +67,16 @@ Salen de tus propios errores contra la máquina, en las partidas ya valoradas. E
 
 Se te pone delante la posición en la que fallaste para que busques algo mejor. Vale cualquier jugada buena, no solo la mejor. **Pista** señala la figura, y **Ver la solución** la juega, pero entonces el ejercicio sigue pendiente.
 
+## Curso
+
+En **Aprender → Curso** hay un tablero con 64 capítulos, uno por casilla. La fila de abajo es cómo se mueve cada figura, el mate y el enroque. Las demás van por columnas, de lo más fácil a lo más difícil. De momento están la primera fila y la columna de **Táctica**; el resto sale en oscuro, en preparación.
+
+- **Elegir:** toca una casilla para ver sus lecciones. Con el teclado, muévete con las flechas. Lo amarillo es lo que ya has hecho.
+- **Lecciones:** primero lo explica el tablero y después te toca a ti. Las tres primeras posiciones señalan qué figura mover. Las siguientes no, y la que falles vuelve a salir.
+- **Examen:** sin pistas y con un fallo permitido. Al aprobarlo, el peón de la columna avanza; si llega arriba, corona. Puedes hacerlo sin pasar por las lecciones.
+- **Ya sé mover:** una prueba de ocho posiciones para saltarte la primera fila.
+- **Repaso:** lo aprobado vuelve al cabo de 1, 3, 7 y 21 días, con tres posiciones por capítulo. El menú dice cuántos tocan hoy.
+
 ## Retos
 
 Un camino de 120 retos en seis mundos, del más fácil al más difícil:
@@ -118,7 +128,7 @@ Son cinco: mate con dos torres, con dama y con torre, coronar un peón y aguanta
 
 - **Resultados por nivel**, en partidas contra la máquina empezadas desde el principio.
 - **Errores por partida**, en las 20 últimas ya valoradas de al menos diez jugadas tuyas. Señala una columna para ver cuál es y tócala para abrirla.
-- **Práctica:** retos superados, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas.
+- **Práctica:** capítulos del curso, retos superados, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas.
 
 ## Mis partidas
 
@@ -139,7 +149,7 @@ Las partidas están en el navegador de cada dispositivo. Para juntar las del mó
 1. En uno, pulsa **Guardar copia** y pasa el archivo al otro.
 2. En el otro, pulsa **Importar copia** y elige el archivo.
 
-Se juntan las dos listas, con sus valoraciones, ejercicios, retos, finales, repaso de aperturas y lo que has marcado como aprendido. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
+Se juntan las dos listas, con sus valoraciones, ejercicios, curso, retos, finales, repaso de aperturas y lo que has marcado como aprendido. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
 
 **Exportar en PGN** guarda todas las partidas en el formato de Lichess y Chess.com; el icono de descarga de cada una, solo esa.
 

@@ -9,13 +9,13 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - Todo funciona en local y sin coste: sin servidor, sin cuentas y sin API de pago. Esto descarta usar Claude dentro de la aplicación.
 - Es para uso personal, con el repositorio público y licencia GPLv3.
 - Tiene que estar igual de cuidada en el móvil y en el ordenador.
-- No hacen falta lecciones de cómo se mueven las piezas.
 - Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero. La única excepción es la tipografía, Barlow, que es libre y no es código.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
 - Se puede jugar entre dos en el mismo dispositivo, y el tablero gira hacia quien mueve. Se puede desactivar.
 - Todo es en 2D, con el estilo «Dos mitades» (sección 5). La versión en 3D se retiró porque añadía complejidad sin aportar, pero se conserva en la etiqueta de git `con-3d` por si se quiere rescatar.
 - En «Personalizar» se eligen los colores del tablero y las animaciones.
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
+- Quiere un curso con todos los conceptos, del más sencillo al de experto y sin aperturas, y que no sea una página de tarjetas. Incluye cómo se mueven las figuras, con una prueba para saltárselo.
 - Quiere retos por niveles de dificultad en un mapa por el que se avanza, como en Candy Crush.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
@@ -37,6 +37,7 @@ Cada bloque se termina, se prueba y se usa antes de empezar el siguiente.
 - Repaso de la partida: los dos o tres errores que más costaron, explicados.
 - Ejercicios creados a partir de los propios fallos.
 - Retos por mundos (sección 6).
+- El curso (sección 6).
 - Aperturas: ver, estudiar y practicar.
 
 ### Bloque 3: completar
@@ -65,7 +66,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas, los ejercicios y los retos (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
+Del bloque 2 están hechos la valoración de las jugadas, los ejercicios, los retos y dos partes del curso (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
 
 ## 4. Decisiones técnicas
 
@@ -191,6 +192,18 @@ Seis mundos de veinte retos, cada uno con el nombre de una figura, su tema y su 
 
 Falta comprobar jugando si la dificultad sube al ritmo adecuado para Fran.
 
+### El curso
+
+El índice es un tablero: 64 casillas, 64 capítulos. La primera fila es cómo se mueve todo. Encima, cada columna es un tema, de más fácil a más difícil: mates, táctica, ataque, defensa, peones, figuras, estrategia y finales. Un peón marca por dónde se va en cada una y corona al terminarla.
+
+- Un capítulo tiene de 2 a 5 lecciones y un examen. Cada lección lo enseña en el tablero, con una frase por escena; después, tres posiciones con ayuda y otras sin ella. La que se falla sin ayuda vuelve hasta que sale limpia.
+- El examen no dice qué buscar ni da pistas, y permite un fallo. Se puede hacer sin pasar por las lecciones.
+- Las columnas se abren al aprobar la primera fila, entera o con una prueba de ocho posiciones.
+- Los capítulos aprobados vuelven a los 1, 3, 7 y 21 días, como las líneas de aperturas.
+- Las posiciones de táctica salen de la base de Lichess, y cada lección comprueba su motivo en el tablero. Las demás, y todas las demostraciones, se escriben a mano. Las de táctica se comprueban con Stockfish.
+
+Están escritas la primera fila y la columna de táctica. El resto sale como «en preparación» y se hace por partes: son preferibles pocos capítulos buenos a muchos flojos. Los títulos que faltan son una propuesta **[sin confirmar]**.
+
 ## 7. Bloque 2: aperturas
 
 ### El catálogo
@@ -230,9 +243,9 @@ Cada partida guardada indica qué apertura se jugó y en qué jugada se salió d
 ## 8. Bloque 3
 
 - **Finales básicos:** mate con dos torres, con dama y con torre, coronar un peón y aguantar tablas contra un peón, con tres posiciones cada uno. La máquina juega la mejor defensa y se avisa en cuanto se escapa el resultado. Superarlo con pistas no cuenta.
-- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, retos superados, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas. Solo cuentan las partidas contra la máquina desde la posición inicial.
+- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, capítulos del curso, retos superados, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas. Solo cuentan las partidas contra la máquina desde la posición inicial.
 - **Exportar:** una partida o todas en PGN, el formato de Lichess y Chess.com.
-- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los retos, los finales, el repaso de aperturas y las aprendidas.
+- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye el curso, los retos, los finales, el repaso de aperturas y las aprendidas.
 
 ## 9. Más adelante: motor propio
 
