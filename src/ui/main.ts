@@ -1229,10 +1229,14 @@ function listen(): void {
   const shelf = find('shelf');
   const optionOf = (event: Event): Option | undefined => (event.target as HTMLElement).closest<HTMLElement>('[data-option]')?.dataset.option as Option | undefined;
   let chosen = false;
-  shelf.addEventListener('pointermove', (event) => {
-    const next = optionOf(event);
-    // Si el menú aparece bajo un ratón quieto, no se ha señalado nada.
-    if (event.pointerType === 'mouse' && (event.movementX || event.movementY) && next && next !== option) pick(next);
+  let mouse = '';
+  document.addEventListener('pointermove', (event) => {
+    const spot = `${event.screenX} ${event.screenY}`;
+    // Si el menú aparece bajo un ratón quieto, el navegador también avisa, pero no se ha señalado nada.
+    const still = spot === mouse;
+    mouse = spot;
+    const next = (event.target as Element).closest?.('#shelf') ? optionOf(event) : undefined;
+    if (event.pointerType === 'mouse' && !still && next && next !== option) pick(next);
   });
   shelf.addEventListener('pointerdown', (event) => { chosen = optionOf(event) === option; });
   shelf.addEventListener('focusin', (event) => {
