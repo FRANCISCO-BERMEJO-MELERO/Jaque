@@ -9,18 +9,19 @@ import { SCENES, SCENE_NAMES } from './openings.ts';
 export interface Settings {
   arena: ArenaName; tiles: TileName | 'propia'; figures: FigureName | 'propia'; hour: HourName;
   move: MoveStyle; capture: CaptureStyle; mate: MateStyle; camera: CameraStyle; follow: boolean;
-  white: string; black: string; level: number;
+  /** Lo último que se eligió en el menú. */
+  mode: 'rival' | 'duo'; side: 'w' | 'b' | 'random'; white: string; black: string; level: number;
 }
 const MEMORY = 'jaque-ajustes';
 const keys = <K extends string>(record: Readonly<Record<K, unknown>>): K[] => Object.keys(record) as K[];
 
 export const settings: Settings = {
   arena: 'selva', tiles: 'propia', figures: 'propia', hour: 'propia', move: 'caracter', capture: 'anicos', mate: 'onda',
-  camera: 'cine', follow: true, white: '', black: '', level: 2,
+  camera: 'cine', follow: true, mode: 'rival', side: 'w', white: '', black: '', level: 2,
 };
 const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   arena: SCENE_NAMES, tiles: ['propia', ...keys(TILES)], figures: ['propia', ...keys(FIGURES)], hour: ['propia', ...keys(HOURS)],
-  move: keys(MOVES), capture: keys(CAPTURES), mate: keys(MATES), camera: keys(CAMERAS),
+  mode: ['rival', 'duo'], side: ['w', 'b', 'random'], move: keys(MOVES), capture: keys(CAPTURES), mate: keys(MATES), camera: keys(CAMERAS),
 };
 try {
   const saved = JSON.parse(localStorage.getItem(MEMORY) ?? '{}') as Record<string, unknown>;

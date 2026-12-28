@@ -12,8 +12,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "node tools/prepare.ts && vite",
     "build": "node tools/prepare.ts && vite build",
-    "preview": "vite preview",
-    "figures": "node tools/render-figures.ts"
+    "preview": "vite preview"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

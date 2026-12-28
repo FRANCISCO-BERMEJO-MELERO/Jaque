@@ -391,20 +391,6 @@ export class Renderer {
     return { far, middle };
   }
 
-  /** Cuánto hay que acercarse para que a lo ancho y a lo alto quepan esas medidas, en casillas. */
-  zoomFor(pitch: number, width: number, height: number): number {
-    const aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
-    return Math.max(width / aspect, height) / (2 * FOV) / this.#reach(pitch, aspect).far;
-  }
-
-  /** Dónde cae en la pantalla un punto del escenario. */
-  project([x, y, z]: Vec): readonly [x: number, y: number] {
-    const m = this.#matrix;
-    const at = (row: number): number => m[row]! * x + m[row + 4]! * y + m[row + 8]! * z + m[row + 12]!;
-    const w = at(3);
-    return [(at(0) / w + 1) / 2 * this.canvas.clientWidth, (1 - at(1) / w) / 2 * this.canvas.clientHeight];
-  }
-
   /** Rayo que sale de la cámara y pasa por un punto de la pantalla. */
   ray(clientX: number, clientY: number): { readonly from: Vec; readonly to: Vec } {
     const box = this.canvas.getBoundingClientRect();

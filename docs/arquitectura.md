@@ -71,14 +71,13 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
   | `go` | Pasa a otra posición sin efectos: deshacer y repetir |
   | `sit` | Sienta la cámara detrás de un color |
   | `arrive`, `wander` | Entrada de la partida y vueltas de la muestra de «Personalización» |
-  | `gather`, `choose` | Reúne las figuras de un menú y destaca una |
   | `view` | Cambia entre perspectiva y desde arriba |
   | `hint` | Señala la pista |
   | `finish` | Anima el mate |
 
 - **`renderer.ts`** y **`shaders.ts`**, el dibujado en WebGL 2.
 - **`arenas.ts`**, los escenarios y los juegos de losetas, figuras y luces. **`props.ts`** tiene los objetos de decorado y **`builder.ts`**, las formas con las que se hacen.
-- **`flat.ts`**, los dibujos de las figuras planas.
+- **`flat.ts`**, los dibujos de las figuras planas: en una textura para la vista desde arriba y como símbolos de SVG para la interfaz.
 - **`effects.ts`**, los nombres de los efectos y de los modos de cámara.
 - **`origins.ts`**, de dónde sale cada figura entre dos posiciones. Compara posiciones y no jugadas, así que sirve también para deshacer.
 
@@ -122,9 +121,11 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
-- **`styles.css`**: el texto va en papel, como las planillas y las tarjetas de mesa de un torneo; el rojo es para la acción principal y el amarillo de rotulador, para lo elegido. `--tile-a` y `--tile-b` son los colores de las losetas en uso, que pone `dress`.
+- **`styles.css`**: papel de fondo, rojo para la acción principal y amarillo de rotulador para lo elegido o lo que está a medias.
 
-**Menús sobre el tablero.** En `menu`, `duo` y `rival` las opciones son figuras de verdad. `gather`, en `main.ts`, dice cuáles y dónde; `Stage` avisa en cada fotograma por `onCast` de dónde han quedado en pantalla, y `follow` lleva allí los rótulos. Los rótulos son botones y campos normales con `data-cast`, así que funcionan con teclado y lector de pantalla. Mientras hay un reparto no hay posición: para volver a jugar hace falta `stage.set`.
+**El menú.** Es un diagrama (`#diagram`, que pinta `picture`) y, al lado, la partida nueva. `renderNew` dibuja el formulario a partir de `settings`, que recuerda lo elegido; cada cambio se guarda y lo vuelve a pintar. `offerGames` añade después la partida a medias y las últimas terminadas. «Mis partidas» usa el mismo diagrama para enseñar la que se señala.
+
+Mientras se ve el diagrama, `stage.resting` detiene el dibujo del tablero en 3D: no gasta batería y no pasa el tiempo.
 
 Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel lateral abierto, el lienzo se encoge para que el tablero no quede tapado.
 
@@ -134,11 +135,10 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | --- | --- | --- |
 | `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
-| `src/ui/figures/*.png` | `npm run figures` | Sí |
 | `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalización», sin el panel | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
 
-La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que ejecutar `npm run figures` para que coincidan las pequeñas, y repetir las miniaturas de los escenarios.
+La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que repetir las miniaturas de los escenarios.
 
 **Sin conexión.** El service worker guarda todos los archivos en la primera visita. Solo se registra en la versión compilada. La página se pide a la red para recibir las novedades; lo demás sale de lo guardado.
 
