@@ -30,6 +30,43 @@ export interface Continuation {
   readonly lines: number;
 }
 
+/** Un nombre del catálogo por partes: «Gambito de rey aceptado: defensa Fischer» es Gambito de rey, aceptado, defensa Fischer. */
+export function parts(name: string): { readonly family: string; readonly variant: string; readonly rest: string } {
+  const [head = '', ...tail] = name.split(': ');
+  const [, family = head, answer, extra] = /^(.*?)(?: (aceptad[oa]|rehusad[oa]))?(?:, (.*))?$/.exec(head) ?? [];
+  const [variant = '', ...rest] = [answer, extra, ...tail.join(': ').split(', ')].filter(Boolean);
+  return { family, variant, rest: rest.join(', ') };
+}
+
+/** Las líneas que comparten nombre, juntas. */
+export interface Family {
+  readonly name: string;
+  readonly lines: readonly Opening[];
+  /** Jugadas que la definen. */
+  readonly start: readonly string[];
+}
+
+export const shortest = (lines: readonly Opening[]): Opening => lines.reduce((best, one) => (one.moves.length < best.moves.length ? one : best));
+
+/** Las primeras jugadas en las que coinciden todas. */
+export function common(lines: readonly (readonly string[])[]): readonly string[] {
+  const [head = [], ...rest] = lines;
+  const split = head.findIndex((san, i) => rest.some((other) => other[i] !== san));
+  return split < 0 ? head : head.slice(0, split);
+}
+
+/** Junta lo que comparte clave. `Map.groupBy` no existe en iOS 16. */
+export function group<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const own = groups.get(key);
+    if (own) own.push(item);
+    else groups.set(key, [item]);
+  }
+  return groups;
+}
+
 const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** El catálogo de aperturas. Se reconoce la posición, no el orden de las jugadas. */
@@ -38,6 +75,8 @@ export class Catalog {
   readonly #named = new Map<string, Opening>();
   /** Todas las posiciones por las que pasa alguna línea, con la más corta de ellas y en qué jugada está. */
   readonly #paths = new Map<string, { opening: Opening; ply: number; lines: number }>();
+
+  #families: readonly Family[] | null = null;
 
   constructor(text: string) {
     this.openings = text.split('\n').map((row) => {
@@ -69,6 +108,19 @@ export class Catalog {
       });
       if (!this.#named.has(key)) this.#named.set(key, opening);
     }
+  }
+
+  /** Todas las familias, de la más a la menos estudiada. */
+  get families(): readonly Family[] {
+    if (this.#families) return this.#families;
+    const groups = group(this.openings, ({ name }) => parts(name).family);
+    this.#families = [...groups].map(([name, lines]) => {
+      // Algunas no tienen ninguna línea con su nombre a secas.
+      const own = lines.filter((one) => one.name === name);
+      const start = shortest(own.length > 0 ? own : lines).moves;
+      return { name, lines, start };
+    }).sort((a, b) => b.lines.length - a.lines.length || a.name.localeCompare(b.name, 'es'));
+    return this.#families;
   }
 
   at(position: Position): Opening | undefined {

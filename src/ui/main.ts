@@ -19,7 +19,7 @@ import type { Mark, Verdict } from '../review/review.ts';
 import { Board, calm } from '../board/board.ts';
 import { symbols } from '../board/drawings.ts';
 import { EndingLesson } from './ending.ts';
-import { bookHtml, browse, frameHtml, lineName, view, viewed } from './explorer.ts';
+import { atIndex, bookHtml, browse, frameHtml, lineName, view, viewed } from './explorer.ts';
 import { DrillLesson } from './lessons.ts';
 import type { Lesson, Table } from './lessons.ts';
 import { capturedBy, materialLead } from './material.ts';
@@ -508,12 +508,15 @@ function renderBook(): void {
 }
 const paintOpening = (): void => paint(viewed(), view.sheet?.color ?? 'w', 'Apertura');
 
+/** Por dónde iba la lista: al volver de una apertura se sigue en el mismo sitio. */
+let indexTop = 0;
+
 /** Después de pulsar un botón del catálogo. */
 function explore(): void {
   find<HTMLInputElement>('search').value = view.query;
   renderBook();
   if (view.query) return;
-  body().scrollTop = 0;
+  body().scrollTop = atIndex() ? indexTop : 0;
   // El botón pulsado ya no existe: el foco pasa a la jugada en la que se está o al título.
   const heading = find('page').querySelector<HTMLElement>('h2');
   (find('book').querySelector<HTMLElement>('.steps [aria-current], h3[tabindex]') ?? heading)?.focus({ preventScroll: true });
@@ -1112,7 +1115,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-pitfall],[data-forget],[data-ending]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-pitfall],[data-forget],[data-ending]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -1121,7 +1124,13 @@ function listen(): void {
     }
     if (!target) return;
     const { go, at, open, delete: gone, export: sent, half: side, set, act, practice, forget, ending } = target.dataset;
-    if (screen === 'openings' && catalog && browse(catalog, target.dataset)) explore();
+    if (screen === 'openings' && catalog) {
+      const top = atIndex() ? body().scrollTop : null;
+      if (browse(catalog, target.dataset)) {
+        if (top !== null) indexTop = atIndex() ? 0 : top;
+        explore();
+      }
+    }
     if (practice) practiseLine(practice as Color);
     if (ending) practiseEnding(ending);
     if (forget) {
@@ -1181,12 +1190,14 @@ function listen(): void {
     view.query = (target as HTMLInputElement).value;
     renderBook();
   });
-  // En «Mis partidas», «Progreso» y «Finales», el tablero enseña lo que se señala.
+  // En «Mis partidas», «Progreso», «Finales» y el índice de aperturas, el tablero enseña lo que se señala.
   for (const event of ['pointerover', 'focusin'] as const) document.addEventListener(event, ({ target }) => {
-    const pointed = (target as HTMLElement).closest?.<HTMLElement>('#page [data-open], [data-ending]')?.dataset;
+    const pointed = (target as HTMLElement).closest?.<HTMLElement>('#page [data-open], [data-ending], .row[data-family]')?.dataset;
     if (!pointed) return;
     if (pointed.column) find('column').textContent = `${pointed.column}.`;
     if (pointed.ending) paintEnding(pointed.ending);
+    const family = pointed.family && catalog?.families.find(({ name }) => name === pointed.family);
+    if (family) paint(Game.replay(family.start), 'w', family.name);
     const id = pointed.open;
     if (id && id !== pictured) {
       pictured = id;

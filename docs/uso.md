@@ -69,13 +69,15 @@ Se te pone delante la posición en la que fallaste para que busques algo mejor. 
 
 ## Aperturas
 
-El catálogo tiene 3865 líneas con nombre. Avanza tocando las jugadas de la lista, que van de la más a la menos estudiada, o busca por nombre en español o en inglés, por código (`B90`) o por jugadas (`e4 c5`). Las que dejan a un bando con desventaja de un peón o más llevan la etiqueta **Dudosa**.
+Al entrar ves las 125 aperturas del catálogo, de la más a la menos estudiada, con el número de líneas de cada una. Se filtran por la primera jugada, y **Con ficha** deja solo las que tienen explicación.
 
-**Practicar con blancas** o **con negras** repite la línea que tienes delante: primero con la jugada señalada y después **De memoria**. Al acabar puedes seguir jugando contra la máquina desde ahí.
+Toca una para ver sus variantes, y una variante para ver sus líneas: son 3865 en total. También puedes avanzar con **Siguiente jugada**. El buscador encuentra por nombre en español o en inglés, por código (`B90`) o por jugadas (`e4 c5`). Las que dejan a un bando con desventaja de un peón o más llevan la etiqueta **Dudosa**.
+
+**Practicar con**, blancas o negras, repite la línea que tienes delante: primero con la jugada señalada y después **De memoria**. Al acabar puedes seguir jugando contra la máquina desde ahí.
 
 ### Fichas
 
-Hay seis: italiana, defensa con 1… e5, gambito de dama rehusado y, más breves, contra la siciliana, la francesa y la Caro-Kann. Cada una explica la idea, el plan de cada bando, sus líneas y los errores típicos. Toca una línea o un error para verlo en el tablero, y sus jugadas para recorrerlo.
+Hay seis: italiana, defensa con 1… e5, gambito de dama rehusado y, más breves, contra la siciliana, la francesa y la Caro-Kann. Cada una tiene tres partes: la idea con el plan de cada bando, sus líneas y los errores típicos. Toca una línea o un error para verlo en el tablero, y sus jugadas para recorrerlo.
 
 ### Repaso
 
