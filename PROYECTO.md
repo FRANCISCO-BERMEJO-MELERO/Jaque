@@ -63,7 +63,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). De las aperturas (sección 7) están hechos los modos de ver y practicar; faltan las fichas de estudio y el repaso espaciado, que están sin confirmar.
+Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). De las aperturas (sección 7) están hechos los modos de ver y practicar; faltan las fichas de estudio y el repaso espaciado, que están sin confirmar. Del bloque 3 está hecho exportar e importar las partidas.
 
 ## 4. Decisiones técnicas
 
@@ -132,7 +132,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - El reproductor va adelante, atrás, al principio y al final; con las flechas del teclado en el ordenador, o tocando una jugada.
 - «Jugar desde aquí» abre una partida nueva desde esa posición y no modifica la original.
 - La aplicación pide almacenamiento persistente al navegador. Safari borra los datos de las webs que pasan siete días de navegación sin usarse; instalarla en la pantalla de inicio reduce ese riesgo.
-- El móvil y el ordenador tienen listas distintas, porque no hay servidor. Se unirán con la copia del bloque 3.
+- El móvil y el ordenador tienen listas distintas, porque no hay servidor. Se juntan con la copia del bloque 3.
 
 ### Se da por terminado cuando
 

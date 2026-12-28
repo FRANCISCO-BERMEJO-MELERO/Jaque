@@ -92,7 +92,16 @@ Al abrir una terminada se valoran solas todas sus jugadas, también las de una p
 - **La gráfica** muestra quién iba mejor: cuanto más claro, mejor para las blancas. Tócala para ir a ese momento.
 - **Reintentar** vuelve a la posición de una jugada fallada tuya y abre una partida nueva con valoración.
 
-Las partidas están en el navegador de cada dispositivo: no pasan del móvil al ordenador, y se pierden si se borran los datos del sitio. En Safari también pueden borrarse tras siete días de navegación sin abrir la web.
+Las partidas están en el navegador de cada dispositivo. Para juntar las del móvil y el ordenador:
+
+1. En uno, pulsa **Guardar copia** y pasa el archivo al otro.
+2. En el otro, pulsa **Importar copia** y elige el archivo.
+
+Se juntan las dos listas, con sus valoraciones y ejercicios. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
+
+**Exportar en PGN** guarda todas las partidas en el formato de Lichess y Chess.com; el icono de descarga de cada una, solo esa.
+
+Las partidas se pierden si se borran los datos del sitio. En Safari también pueden borrarse tras siete días de navegación sin abrir la web.
 
 ## Personalización
 
