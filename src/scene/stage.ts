@@ -71,7 +71,8 @@ export class Stage {
   /** Lo que se ha girado la vista a mano. */
   #turn = 0;
   #eased = 0;
-  #frames = { last: 0, slow: 0 };
+  /** Cuándo se dibujó el último fotograma, cuántos van lentos, cuánto llevan bien y cuánto se espera para volver a subir la resolución. */
+  #frames = { last: 0, slow: 0, smooth: 0, patience: 5_000 };
 
   constructor(renderer: Renderer, onMove: (moves: readonly Move[], dropped: boolean) => void, onCursor: (square: Square) => void) {
     this.renderer = renderer;
@@ -416,13 +417,10 @@ export class Stage {
   #frame(now: number): void {
     requestAnimationFrame((next) => this.#frame(next));
     const gap = now - this.#frames.last;
+    // Por encima de unos 75 por segundo no se nota y se gasta batería: las pantallas de 120 y 144 se saltan uno de cada dos.
+    if (gap < 9) return;
     this.#frames.last = now;
-    // Si el dispositivo no llega, se dibuja con menos resolución.
-    this.#frames.slow = gap > 30 && gap < 400 ? this.#frames.slow + 1 : Math.max(0, this.#frames.slow - 0.4);
-    if (this.#frames.slow > 24 && this.renderer.quality > 0.5) {
-      this.renderer.quality *= 0.82;
-      this.#frames.slow = 0;
-    }
+    this.#adapt(gap);
     const real = (Math.min(gap, 60) / 1000) * (this.#rush ? 7 : 1);
     const step = real * this.#speed;
     this.#real += real * 1000;
@@ -462,6 +460,24 @@ export class Stage {
     const solids = [...this.#units, ...[...this.#leaving].map((unit) => [-1, unit] as const)].map(([square, { kind, color, place, flash }]): Solid =>
       ({ kind, color, place, flash, ...(square === this.#selected ? { hint: GOLD } : {}) }));
     this.renderer.draw(calm() ? 0 : step, solids, this.#chunks.map(({ color, place }) => ({ kind: '', color, place })));
+  }
+
+  /** Si el dispositivo no llega a 50 por segundo, baja la resolución; si después va sobrado, prueba a subirla. */
+  #adapt(gap: number): void {
+    const { renderer } = this;
+    const frames = this.#frames;
+    if (gap >= 400) return;
+    frames.slow = gap > 20 ? frames.slow + 1 : Math.max(0, frames.slow - 0.4);
+    frames.smooth = frames.slow < 4 ? frames.smooth + gap : 0;
+    if (frames.slow > 40 && renderer.quality > 0.5) {
+      renderer.quality *= 0.82;
+      // Cada bajada dobla la espera, para no estar subiendo y bajando.
+      frames.patience *= 2;
+      frames.slow = frames.smooth = 0;
+    } else if (frames.smooth > frames.patience && renderer.quality < 1) {
+      renderer.quality = Math.min(1, renderer.quality / 0.82);
+      frames.smooth = 0;
+    }
   }
 
   #paintWave(): void {

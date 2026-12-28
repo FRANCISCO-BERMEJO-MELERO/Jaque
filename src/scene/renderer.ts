@@ -66,7 +66,7 @@ export class Renderer {
   #samples: { fbo: WebGLFramebuffer; buffers: WebGLRenderbuffer[] } | null = null;
   #scene: Target | null = null;
   #glow: [Target, Target] | null = null;
-  #before: { texture: WebGLTexture } | null = null;
+  #before: WebGLTexture | null = null;
   #arena: Arena = ARENAS.patio;
   #built: BuiltArena | null = null;
   #scenery: Mesh | null = null;
@@ -295,14 +295,14 @@ export class Renderer {
   /** Guarda la imagen actual para que el escenario nuevo se abra paso desde el centro. */
   #keepPicture(): void {
     const gl = this.#gl;
-    if (this.#before) gl.deleteTexture(this.#before.texture);
     const texture = this.#texture(this.canvas.width, this.canvas.height, null, gl.LINEAR);
     this.draw(0, ...this.#drawn, true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     // El lienzo no tiene transparencia: copiarlo a una textura con alfa da error.
     gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 0, 0, this.canvas.width, this.canvas.height, 0);
-    this.#before = { texture };
+    gl.deleteTexture(this.#before);
+    this.#before = texture;
     this.#wipe = 0;
   }
 
@@ -396,6 +396,10 @@ export class Renderer {
     this.#time += step;
     this.shake *= Math.exp(-step * 9);
     if (this.#wipe < 1) this.#wipe = Math.min(1, this.#wipe + step / 1.15);
+    else if (this.#before) {
+      gl.deleteTexture(this.#before);
+      this.#before = null;
+    }
     this.#resize();
     this.#aim();
     const light = this.hour === 'propia' ? this.#arena.light : HOURS[this.hour].light;
@@ -536,7 +540,7 @@ export class Renderer {
     gl.useProgram(this.#final.id);
     this.#bind(this.#final, 'uImage', 0, this.#scene!.texture);
     this.#bind(this.#final, 'uBloom', 1, b.texture);
-    this.#bind(this.#final, 'uBefore', 2, this.#before?.texture ?? this.#glyphs);
+    this.#bind(this.#final, 'uBefore', 2, this.#before ?? this.#glyphs);
     gl.uniform1f(this.#final.at('uExposure'), light.exposure);
     gl.uniform1f(this.#final.at('uWipe'), this.#wipe);
     gl.uniform1f(this.#final.at('uAspect'), width / height);
