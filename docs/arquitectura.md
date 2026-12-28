@@ -126,7 +126,7 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 - La inclinación de la cámara, `PITCH.seat`, y la altura de las figuras. Van juntas: el rey y la dama no deben llegar a los peones de delante en la posición inicial.
 - `#stand` recuesta un poco las figuras hacia el fondo cuando la cámara está alta. Así enseñan el perfil y no la coronilla. Solo cambia el dibujo: `Stage` no lo sabe.
 
-Desde arriba no hay figuras 3D: `#drawFlats` pinta las planas de `flat.ts` encima de la imagen final, con toda la resolución. `Stage` tampoco lo sabe, así que se mueven con las mismas animaciones. El caballo del icono, `public/icon.png`, es el de `flat.ts`.
+Desde arriba no hay figuras 3D: `#drawFlats` pinta las planas de `flat.ts` encima de la imagen final, con toda la resolución. `Stage` tampoco lo sabe, así que se mueven con las mismas animaciones. El caballo del icono, `public/icon.svg`, es el de `flat.ts`.
 
 **Dos relojes.** `#clock` mueve las figuras y lo frena la cámara lenta. `#real` mueve la cámara y no se frena. Tocar durante un plano acelera los dos.
 
@@ -175,6 +175,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalización», sin el panel | Sí |
 | `src/ui/covers/*.webp` | A mano, desde `/tools/covers/` con `npm run dev`; las escenas están en `tools/covers/covers.ts` | Sí |
+| `public/icon.png` y `icon-192.png` | A mano: `public/icon.svg` a 512 y a 192 píxeles | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
 
 La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que repetir las miniaturas de los escenarios y las ilustraciones del menú.
