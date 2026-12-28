@@ -12,8 +12,9 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - No hacen falta lecciones de cómo se mueven las piezas.
 - Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero. La única excepción es la tipografía, Barlow, que es libre y no es código.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
-- Se puede jugar entre dos en el mismo dispositivo, con cambios de cámara de cine.
-- El tablero son escenarios 3D al estilo de los de TFT. Escenario, losetas, figuras, luz y efectos se eligen en «Personalizar».
+- Se puede jugar entre dos en el mismo dispositivo, y el tablero gira hacia quien mueve. Se puede desactivar.
+- Todo es en 2D, con el estilo «Dos mitades» (sección 5). La versión en 3D se retiró porque añadía complejidad sin aportar, pero se conserva en la etiqueta de git `con-3d` por si se quiere rescatar.
+- En «Personalizar» se eligen los colores del tablero y las animaciones.
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
@@ -56,7 +57,6 @@ El bloque 1 está construido y se puede jugar con `npm run dev`. Falta probarlo 
 
 - [docs/uso.md](docs/uso.md): qué hace la aplicación y cómo se maneja.
 - [docs/arquitectura.md](docs/arquitectura.md): los módulos, sus funciones y lo que hay que saber antes de tocarlos.
-- [docs/escenarios.md](docs/escenarios.md): cómo se añaden escenarios, losetas, figuras, luces y efectos.
 
 Comprobado:
 
@@ -68,9 +68,9 @@ Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (secci
 ## 4. Decisiones técnicas
 
 - **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
-- **Tablero:** propio y en 3D, sin chessground ni three.js.
+- **Tablero:** propio y en 2D, con HTML, SVG y las animaciones del navegador, sin chessground.
 - **Almacenamiento:** IndexedDB, en el navegador de cada dispositivo.
-- **Tipografía:** Barlow y Barlow Condensed, con licencia OFL, guardadas en `public/fonts/` para que funcionen sin conexión.
+- **Tipografía:** Barlow, con licencia OFL, guardada en `public/fonts/` para que funcione sin conexión.
 - **Sin conexión:** web instalable en el móvil, con manifiesto y service worker.
 
 ### Stockfish en el navegador
@@ -104,30 +104,33 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 - Del nivel 2 en adelante, el rival no deja pasar un mate en una.
 - Los niveles no muestran puntuación Elo, porque no está medida.
-- El rival espera al menos 0,7 segundos, y a que la cámara termine, para que se vea la jugada.
+- El rival espera al menos 0,7 segundos, para que se vea la jugada.
 
 ### El tablero
 
-- Las figuras se tienen que reconocer de un vistazo, también en el móvil: remates exagerados, contorno contrario a su color y una cámara que no deje que una fila tape a otra. En la posición inicial, el rey y la dama se ven enteros.
+- Las figuras se tienen que reconocer de un vistazo, también en el móvil: dibujos planos y macizos, con un filo claro en las negras.
 - Se juega tocando origen y destino, o arrastrando.
 - Al coronar se pregunta la pieza.
 - Se marcan la última jugada, el jaque y las casillas de destino.
 - Se ven las piezas capturadas y la lista de jugadas en notación española.
-- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba, con figuras planas como las de un diagrama.
+- Las animaciones son parte del juego: cada figura se mueve a su manera, la capturada se parte en dos y, en el mate, el rey cae y el color que gana barre la pantalla.
 - Entre dos: nombres, tablas de mutuo acuerdo, marcador de la sesión y revancha con los colores cambiados.
 - La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
 - Si el rival está pensando y se deshace o se sale de la partida, su búsqueda se cancela.
 
-### Los menús
+### El aspecto: «Dos mitades»
 
-- El inicial es como el de una consola: una fila de fichas y, detrás, una ilustración a toda pantalla que cambia con la elegida.
-- Cada ilustración es una escena propia, hecha con nuestras figuras y escenarios, que representa su opción: un duelo para jugar, dianas para los ejercicios, un libro para las aperturas. La de seguir es la partida a medias, en su tablero.
-- Rival, color y nombres se eligen ahí mismo, y se empieza sin pasar por otra pantalla. Se recuerda lo último elegido.
-- Fran eligió entre tres estilos el de videojuego de noche: paneles azul oscuro, dorado para lo elegido y rojo solo para la acción principal.
-- Una sola familia de letra en toda la aplicación, también en el rótulo: Barlow, y su versión estrecha para títulos y botones.
-- El rótulo es nuestro caballo en dorado junto a «JAQUE». El icono es ese mismo caballo sobre azul noche.
-- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas, y cada pantalla está encabezada por la ilustración de su ficha.
+Lo eligió Fran entre varias propuestas.
+
+- **El color dice dónde se está.** Blanco, jugar; negro, aprender; rojo, lo propio: mis partidas, progreso y personalizar. En las demás pantallas el rojo queda para el botón principal, el jaque y los errores.
+- El menú son dos mitades con una franja roja debajo. La elegida empuja a la otra. Cada una lleva la silueta gigante de una figura.
+- Al entrar en una sección, la otra mitad se encoge en una franja lateral que lleva a su lado.
+- En la partida cada mitad es un jugador, con el tablero en medio. En el móvil las mitades se apilan, y abajo está quien juega.
+- Una sola familia de letra, Barlow: la de 900 para títulos y botones principales, y la de 400 y 600 para el resto.
+- Sin esquinas redondeadas, sombras ni degradados. El único color añadido es el amarillo de la última jugada y de las imprecisiones.
+- El icono es el caballo partido por las dos mitades.
+- El rival y el color, o los nombres, se eligen en una sola pantalla. Se recuerda lo último elegido.
 
 ### Las partidas
 
