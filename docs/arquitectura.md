@@ -156,7 +156,7 @@ La personalización, los nombres y el último nivel van aparte, en `localStorage
 
 Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por `escape`.
 
-- **`styles.css`**: papel de fondo, rojo para la acción principal y amarillo de rotulador para lo elegido o lo que está a medias. Todos los botones salen de una sola regla, al principio del archivo: para uno nuevo, añade ahí su contenedor. `--drop` es el borde de los paneles que flotan sobre la escena y `--sheet`, el de las tarjetas que van sobre papel.
+- **`styles.css`**: paneles azul noche, rojo para la acción principal y dorado para lo elegido o lo que está a medias. Sobre el dorado la letra va oscura (`--night`). Los botones van en mayúsculas, menos los que llevan jugadas. Todos los botones salen de una sola regla, al principio del archivo: para uno nuevo, añade ahí su contenedor. `--drop` es el borde de los paneles que flotan sobre la escena y `--sheet`, el de las tarjetas de dentro.
 
 La cabecera de cada pantalla la pone `drawer`, con el título y la ilustración de la ficha del menú que lleva a ella (`ENTRIES`).
 
@@ -168,7 +168,7 @@ La opción «Seguir» no tiene ilustración: deja ver el tablero en 3D con la pa
 
 En una ventana ancha y baja, como la de un portátil con la pantalla ampliada, el formulario de «Jugar» es lo que primero deja de caber, y las fichas lo tapan. Por eso se aprieta por debajo de 50rem y de 38rem de alto. Si le añades algo, mira que el botón se vea a 1366 × 650 y a 1100 × 500.
 
-El rótulo es un SVG dibujado en `index.html`, no texto con una fuente: así se ve igual en todos los dispositivos.
+El rótulo está en `index.html`: el caballo de `flat.ts` y el nombre escrito con la letra de la aplicación.
 
 Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel lateral abierto, el lienzo se encoge para que el tablero no quede tapado.
 
@@ -182,6 +182,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalizar», sin el panel | Sí |
 | `src/ui/covers/*.webp` | A mano, desde `/tools/covers/` con `npm run dev`; las escenas están en `tools/covers/covers.ts` | Sí |
 | `public/icon.png` y `icon-192.png` | A mano: `public/icon.svg` a 512 y a 192 píxeles | Sí |
+| `public/fonts/` | Barlow y Barlow Condensed, copiadas de los paquetes `@fontsource` con su licencia, `OFL.txt` | Sí |
 | `sw.js` | `vite.config.ts`, al compilar | No |
 
 La forma de las figuras está en `tools/sculptures.ts`. Si cambia, hay que repetir las miniaturas de los escenarios y las ilustraciones del menú.

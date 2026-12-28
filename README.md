@@ -32,4 +32,4 @@ Para abrirla en el móvil, con los dos aparatos en la misma wifi: `npm run dev -
 
 ## Licencia
 
-[GPLv3](LICENSE). La aplicación compilada incluye [Stockfish](https://stockfishchess.org/), también con licencia GPLv3.
+[GPLv3](LICENSE). La aplicación compilada incluye [Stockfish](https://stockfishchess.org/), también con licencia GPLv3, y la tipografía [Barlow](https://github.com/jpt/barlow), con licencia OFL.

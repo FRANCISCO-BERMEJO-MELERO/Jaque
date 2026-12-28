@@ -10,7 +10,7 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - Es para uso personal, con el repositorio público y licencia GPLv3.
 - Tiene que estar igual de cuidada en el móvil y en el ordenador.
 - No hacen falta lecciones de cómo se mueven las piezas.
-- Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero.
+- Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero. La única excepción es la tipografía, Barlow, que es libre y no es código.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
 - Se puede jugar entre dos en el mismo dispositivo, con cambios de cámara de cine.
 - El tablero son escenarios 3D al estilo de los de TFT. Escenario, losetas, figuras, luz y efectos se eligen en «Personalizar».
@@ -70,6 +70,7 @@ Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (secci
 - **TypeScript con Vite.** Vite solo se usa para desarrollar y compilar. La interfaz es propia, sobre las API del navegador, sin Preact ni otra biblioteca.
 - **Tablero:** propio y en 3D, sin chessground ni three.js.
 - **Almacenamiento:** IndexedDB, en el navegador de cada dispositivo.
+- **Tipografía:** Barlow y Barlow Condensed, con licencia OFL, guardadas en `public/fonts/` para que funcionen sin conexión.
 - **Sin conexión:** web instalable en el móvil, con manifiesto y service worker.
 
 ### Stockfish en el navegador
@@ -123,8 +124,10 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - El inicial es como el de una consola: una fila de fichas y, detrás, una ilustración a toda pantalla que cambia con la elegida.
 - Cada ilustración es una escena propia, hecha con nuestras figuras y escenarios, que representa su opción: un duelo para jugar, dianas para los ejercicios, un libro para las aperturas. La de seguir es la partida a medias, en su tablero.
 - Rival, color y nombres se eligen ahí mismo, y se empieza sin pasar por otra pantalla. Se recuerda lo último elegido.
-- El rótulo «Jaque» es un dibujo propio, con una corona sobre la Q. El icono es nuestro caballo con esa misma corona, sobre rojo.
-- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas: botones y paneles con el borde oscuro y el canto grueso del rótulo, y cada pantalla encabezada por la ilustración de su ficha.
+- Fran eligió entre tres estilos el de videojuego de noche: paneles azul oscuro, dorado para lo elegido y rojo solo para la acción principal.
+- Una sola familia de letra en toda la aplicación, también en el rótulo: Barlow, y su versión estrecha para títulos y botones.
+- El rótulo es nuestro caballo en dorado junto a «JAQUE». El icono es ese mismo caballo sobre azul noche.
+- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas, y cada pantalla está encabezada por la ilustración de su ficha.
 
 ### Las partidas
 
