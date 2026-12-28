@@ -9,7 +9,7 @@ import {
 } from './shaders.ts';
 
 interface Mesh { readonly vao: WebGLVertexArrayObject; readonly count: number; readonly indexed: boolean; readonly free: () => void }
-interface Program { readonly id: WebGLProgram; readonly at: (name: string) => WebGLUniformLocation | null }
+interface Program { readonly id: WebGLProgram; /** Lanza un error si no se ha podido compilar. */ readonly check: () => void; readonly at: (name: string) => WebGLUniformLocation | null }
 interface Placed { readonly mesh: Mesh; readonly model: Mat }
 interface Target { readonly fbo: WebGLFramebuffer; readonly texture: WebGLTexture; readonly width: number; readonly height: number }
 
@@ -135,6 +135,8 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
+    // Preguntar por un programa obliga a esperarlo: se hace al final para que se compilen todos a la vez.
+    for (const program of [this.#world, this.#liquid, this.#shadowing, this.#particles, this.#blur, this.#final]) program.check();
   }
 
   // Preparación
@@ -142,18 +144,21 @@ export class Renderer {
   #program(vertex: string, fragment: string): Program {
     const gl = this.#gl;
     const id = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([type, text]) => {
       const shader = gl.createShader(type)!;
       gl.shaderSource(shader, text);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader');
       gl.attachShader(id, shader);
-    }
+      return shader;
+    });
     gl.linkProgram(id);
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(id) ?? 'Programa');
     const known = new Map<string, WebGLUniformLocation | null>();
     return {
       id,
+      check: () => {
+        if (gl.getProgramParameter(id, gl.LINK_STATUS)) return;
+        throw new Error([...shaders.map((shader) => gl.getShaderInfoLog(shader)), gl.getProgramInfoLog(id)].filter(Boolean).join('\n') || 'Programa');
+      },
       at: (name) => {
         if (!known.has(name)) known.set(name, gl.getUniformLocation(id, name));
         return known.get(name)!;
