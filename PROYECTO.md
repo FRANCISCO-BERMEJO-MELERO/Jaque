@@ -68,7 +68,6 @@ Comprobado:
 Sin empezar. Al terminar cada uno, se quita de aquí y se corrige lo que diga el resto del documento.
 
 - **Vista desde arriba:** figuras planas, como en un tablero normal, sin efecto 3D.
-- **Gráficos:** se ven muy pixelados y hay que mejorarlos.
 - **Menús:** le siguen pareciendo pobres y genéricos. El inicial tiene que ser más intuitivo y menos 3D. Antes de construirlo se le enseñan dos o tres bocetos.
 - **Valorar las jugadas:** al practicar y al revisar una partida, cada jugada lleva su valoración y comentarios (sección 6).
 - **Icono:** la aplicación necesita uno propio. El actual es un caballo pequeño y descentrado, de las figuras antiguas.

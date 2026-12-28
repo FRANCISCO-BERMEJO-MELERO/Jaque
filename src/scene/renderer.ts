@@ -1,7 +1,7 @@
 import { ARENAS, FIGURES, HOURS, TILES, raise } from './arenas.ts';
 import type { Arena, ArenaName, BuiltArena, FigureName, HourName, TileName } from './arenas.ts';
 import { Builder, KIND, STRIDE } from './builder.ts';
-import { add, clamp, cross, lerp, multiply, ortho, perspective, pose, smooth, view } from './math.ts';
+import { add, clamp, cross, dot, lerp, multiply, ortho, perspective, pose, smooth, view } from './math.ts';
 import type { Mat, Pose, Vec } from './math.ts';
 import {
   BLUR_FRAGMENT, FINAL_FRAGMENT, LIQUID_FRAGMENT, PARTICLE_FRAGMENT, PARTICLE_VERTEX, SCREEN_VERTEX, SHADOW_FRAGMENT,
@@ -246,12 +246,17 @@ export class Renderer {
 
   #resize(): void {
     const gl = this.#gl;
-    const ratio = Math.min(devicePixelRatio, 2) * this.quality;
-    const width = Math.max(2, Math.round(this.canvas.clientWidth * ratio));
-    const height = Math.max(2, Math.round(this.canvas.clientHeight * ratio));
+    const ratio = Math.min(devicePixelRatio, 2);
+    const size = (side: number, scale: number): number => Math.max(2, Math.round(side * ratio * scale));
+    const { clientWidth, clientHeight } = this.canvas;
+    // El lienzo va siempre a tamaño completo. Lo que baja es la escena: el último paso la amplía mejor que el navegador.
+    const [full, tall] = [size(clientWidth, 1), size(clientHeight, 1)];
+    if (this.canvas.width !== full || this.canvas.height !== tall) {
+      this.canvas.width = full;
+      this.canvas.height = tall;
+    }
+    const [width, height] = [size(clientWidth, this.quality), size(clientHeight, this.quality)];
     if (this.#scene?.width === width && this.#scene.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
     for (const target of [this.#scene, ...(this.#glow ?? [])]) if (target) {
       gl.deleteFramebuffer(target.fbo);
       gl.deleteTexture(target.texture);
@@ -462,10 +467,14 @@ export class Renderer {
       const pixel = (2 * FOV * Math.hypot(...this.#eye)) / Math.max(1, this.canvas.clientHeight);
       gl.uniform1f(at('uGrow'), clamp(pixel * 1.5, 0.008, 0.032));
       gl.cullFace(gl.FRONT);
+      // Un poco hacia el fondo, para que no asome a puntos por los pliegues de la propia figura.
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(0, 1.1e6 / dot(this.#eye, this.#eye));
       solids.forEach(({ color, hint }, i) => {
         gl.uniform4f(at('uInk'), ...(hint ?? INK[color]), 1);
         drawPlaced(this.#world, figures[i]!);
       });
+      gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.cullFace(gl.BACK);
       gl.uniform1f(at('uGrow'), 0);
       gl.uniform4f(at('uInk'), 0, 0, 0, 0);
@@ -564,7 +573,7 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, width, height);
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.useProgram(this.#final.id);
     this.#bind(this.#final, 'uImage', 0, this.#scene!.texture);
     this.#bind(this.#final, 'uBloom', 1, b.texture);

@@ -83,11 +83,11 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 **Coordenadas.** Cada casilla mide 1. El centro del tablero es el origen, `y` va hacia arriba y las blancas se sientan en la `z` positiva: a1 está en `x = -3,5`, `z = 3,5`.
 
-**Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y las de lo que se mueve, solo si algo ha cambiado de sitio. Después la escena, el líquido y las partículas. Al final, el resplandor y el ajuste de color.
+**Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y las de lo que se mueve, solo si algo ha cambiado de sitio. Después la escena, el líquido y las partículas. Al final, el resplandor, el ajuste de color y el suavizado de los bordes (FXAA).
 
 **Que se reconozcan las figuras.** En la partida miden unos cincuenta píxeles, así que hay tres ayudas:
 
-- Un contorno, oscuro en las blancas y claro en las negras (`INK`). Es la misma malla algo más grande, de la que solo se dibuja la cara de atrás. La figura elegida lo lleva dorado.
+- Un contorno, oscuro en las blancas y claro en las negras (`INK`). Es la misma malla algo más grande, de la que solo se dibuja la cara de atrás. La figura elegida lo lleva dorado. Va empujado un poco hacia el fondo (`polygonOffset`) para que no asome a puntos por los pliegues.
 - La inclinación de la cámara, `PITCH.seat`, y la altura de las figuras. Van juntas: el rey y la dama no deben llegar a los peones de delante en la posición inicial.
 - `#stand` recuesta las figuras hacia el fondo según sube la cámara: un poco desde el asiento y del todo desde arriba. Así enseñan el perfil y no la coronilla. Solo cambia el dibujo: `Stage` no lo sabe.
 
@@ -100,7 +100,7 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 - Lo que la niebla tapa del todo no se ilumina.
 - `simplify`, en `tools/prepare.ts`, quita de las figuras los triángulos que no aportan forma. `BEND` dice cuánto.
 
-Si los fotogramas tardan más de 20 ms de forma continuada, `quality` baja la resolución por pasos, hasta algo menos de la mitad. Cuando va bien un rato, prueba a subirla; cada bajada dobla la espera. En pantallas de más de 110 Hz se dibuja uno de cada dos fotogramas.
+Si los fotogramas tardan más de 20 ms de forma continuada, `quality` baja la resolución de la escena por pasos, hasta algo más de la mitad. El lienzo no cambia de tamaño: la ampliación se hace en `FINAL_FRAGMENT`, que afina el detalle y suaviza los bordes. Si la hiciera el navegador, se verían los píxeles. Cuando va bien un rato, prueba a subirla; cada bajada dobla la espera. En pantallas de más de 110 Hz se dibuja uno de cada dos fotogramas.
 
 ## Partidas: `src/games/`
 

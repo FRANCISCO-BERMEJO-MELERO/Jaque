@@ -175,12 +175,29 @@ export const BLUR_FRAGMENT = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D uImage;uniform vec2 uStep;uniform float uCut;
 void main(){vec3 c=vec3(0.);float t=0.;for(int i=-4;i<=4;i++){float w=exp(-float(i*i)*.12);vec3 s=min(texture(uImage,v+uStep*float(i)).rgb,vec3(6.));
   if(uCut>0.)s*=smoothstep(uCut,uCut+.7,max(s.r,max(s.g,s.b)));c+=s*w;t+=w;}o=vec4(c/t,1.);}`;
-/** Imagen final: resplandor, contraste y la onda que da paso a otro escenario. */
+/**
+ * Imagen final: resplandor, contraste, bordes y la onda que da paso a otro escenario.
+ * Los bordes se suavizan aquí (FXAA) y no solo al dibujar, porque hasta ajustar el brillo no se sabe cuánto contrastan.
+ */
 export const FINAL_FRAGMENT = `${NOISE}
 in vec2 v;out vec4 o;uniform sampler2D uImage,uBloom,uBefore;uniform float uExposure,uWipe,uAspect,uTime;
+const vec3 LUMA=vec3(.3,.59,.11);
+vec3 tone(vec2 p,vec3 bloom){vec3 c=(texture(uImage,p).rgb+bloom)*uExposure*.62;return clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);}
+vec3 smoothed(vec3 bloom){
+  vec2 px=1./vec2(textureSize(uImage,0));
+  vec3 m=tone(v,bloom),a=tone(v+px*vec2(-.5,-.5),bloom),b=tone(v+px*vec2(.5,-.5),bloom),c=tone(v+px*vec2(-.5,.5),bloom),d=tone(v+px*.5,bloom);
+  // La raíz se acerca a lo que nota el ojo: sin ella, los bordes oscuros pasarían por alto.
+  vec4 l=sqrt(vec4(dot(a,LUMA),dot(b,LUMA),dot(c,LUMA),dot(d,LUMA)));float k=sqrt(dot(m,LUMA));
+  float low=min(k,min(min(l.x,l.y),min(l.z,l.w))),high=max(k,max(max(l.x,l.y),max(l.z,l.w)));
+  vec3 least=min(m,min(min(a,b),min(c,d))),most=max(m,max(max(a,b),max(c,d)));
+  // Sin borde, solo se afina un poco el detalle, sin salirse de lo que hay alrededor.
+  if(high-low<max(.04,high*.12))return clamp(m+(m-(a+b+c+d)*.25)*.8,least,most);
+  vec2 way=vec2(l.z+l.w-l.x-l.y,l.x+l.z-l.y-l.w);
+  way=clamp(way/(min(abs(way.x),abs(way.y))+max(dot(l,vec4(.03)),.008)),-6.,6.)*px;
+  vec3 near=.5*(tone(v-way/6.,bloom)+tone(v+way/6.,bloom)),wide=.5*near+.25*(tone(v-way*.5,bloom)+tone(v+way*.5,bloom));
+  float w=sqrt(dot(wide,LUMA));return w<low||w>high?near:wide;}
 void main(){
-  vec3 c=texture(uImage,v).rgb+texture(uBloom,v).rgb*.5;c*=uExposure*.62;
-  c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+  vec3 c=smoothed(texture(uBloom,v).rgb*.5);
   float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.14);
   vec2 q=(v-.5)*vec2(uAspect,1.);
   c*=1.-.42*smoothstep(.35,1.05,length((v-.5)*1.5));

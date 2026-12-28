@@ -517,7 +517,7 @@ export class Stage {
     if (gap >= 400) return;
     frames.slow = gap > 20 ? frames.slow + 1 : Math.max(0, frames.slow - 0.4);
     frames.smooth = frames.slow < 4 ? frames.smooth + gap : 0;
-    if (frames.slow > 40 && renderer.quality > 0.5) {
+    if (frames.slow > 40 && renderer.quality > 0.6) {
       renderer.quality *= 0.82;
       // Cada bajada dobla la espera, para no estar subiendo y bajando.
       frames.patience *= 2;
