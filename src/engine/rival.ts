@@ -13,10 +13,10 @@ interface Strength {
 }
 
 export const LEVELS: Readonly<Record<Level, Strength>> = {
-  1: { name: 'Principiante', description: 'Se deja piezas a menudo', depth: 1, temperature: 130, maxLoss: 900 },
-  2: { name: 'Aficionado', description: 'Se le escapan amenazas', depth: 1, temperature: 60, maxLoss: 400 },
-  3: { name: 'Club', description: 'Falla de vez en cuando', depth: 2, temperature: 60, maxLoss: 400 },
-  4: { name: 'Fuerte', description: 'Comete pocos errores', depth: 3, temperature: 40, maxLoss: 250 },
+  1: { name: 'Principiante', description: 'Se deja piezas a menudo', depth: 1, temperature: 220, maxLoss: 900 },
+  2: { name: 'Aficionado', description: 'Se le escapan amenazas', depth: 1, temperature: 125, maxLoss: 900 },
+  3: { name: 'Club', description: 'Falla de vez en cuando', depth: 1, temperature: 80, maxLoss: 500 },
+  4: { name: 'Fuerte', description: 'Comete pocos errores', depth: 2, temperature: 60, maxLoss: 400 },
   5: { name: 'Máximo', description: 'Casi imposible de ganar', depth: 14, temperature: 0, maxLoss: 0 },
 };
 
