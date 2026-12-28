@@ -2,7 +2,7 @@
  * Deja en public/ lo que no se guarda en el repositorio: las figuras convertidas en malla
  * y Stockfish con su licencia. Se ejecuta solo antes de arrancar y de compilar.
  */
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { KIND, STRIDE } from '../src/scene/builder.ts';
 import { add, clamp, cross, dot, lerp, unit } from '../src/scene/math.ts';
 import type { Vec } from '../src/scene/math.ts';
@@ -11,15 +11,17 @@ import { SCULPTURES } from './sculptures.ts';
 interface Mesh { readonly points: Float32Array; readonly index: Uint32Array }
 type Triangle = [number, number, number];
 /** Curvatura que se admite en un lado al simplificar: menos conserva más triángulos. */
-const BEND = 0.012;
+const BEND = 0.01;
+/** Hasta qué distancia del borde del latón se apunta cuánto falta para llegar a él. */
+const BRASS = 0.016;
 
 /**
  * Pasa una figura de función de distancia a malla: un vértice por cada cubo que cruza
  * la superficie, ajustado después hasta quedar justo encima.
  */
-function sculpt(name: string, step = 0.021): Mesh {
+function sculpt(name: string, step = 0.0125): Mesh {
   const { solid, brass } = SCULPTURES[name]!();
-  const [nx, ny, nz] = [Math.ceil(0.82 / step), Math.ceil(1.68 / step), Math.ceil(0.82 / step)];
+  const [nx, ny, nz] = [Math.ceil(0.82 / step), Math.ceil(1.38 / step), Math.ceil(0.82 / step)];
   const at = (i: number, j: number, k: number): number => (k * (ny + 1) + j) * (nx + 1) + i;
   const values = new Float32Array((nx + 1) * (ny + 1) * (nz + 1));
   for (let k = 0; k <= nz; k++) for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
@@ -28,7 +30,7 @@ function sculpt(name: string, step = 0.021): Mesh {
   const points: number[] = [];
   const cells = new Int32Array(values.length).fill(-1);
   const gradient = (x: number, y: number, z: number): Vec => {
-    const e = 0.005;
+    const e = 0.003;
     return unit([
       solid(x + e, y, z) - solid(x - e, y, z), solid(x, y + e, z) - solid(x, y - e, z), solid(x, y, z + e) - solid(x, y, z - e),
     ]);
@@ -48,12 +50,12 @@ function sculpt(name: string, step = 0.021): Mesh {
     if (count === 0) continue;
     let p: Vec = [(i + x / count) * step - 0.41, (j + y / count) * step - 0.035, (k + z / count) * step - 0.41];
     let n = gradient(...p);
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
       p = add(p, n, -clamp(solid(...p), -step, step) * 0.8);
       n = gradient(...p);
     }
     cells[at(i, j, k)] = points.length / STRIDE;
-    points.push(...p, ...n, brass(...p) ? 1 : 0, 0, 0, 0, 0, KIND.figure, 0);
+    points.push(...p, ...n, clamp(brass(...p) / BRASS, -1), 0, 0, 0, 0, KIND.figure, 0);
   }
   const index: number[] = [];
   const quad = (a: number, b: number, c: number, d: number, flip: boolean): void => {
@@ -85,7 +87,9 @@ function simplify({ points, index }: Mesh): Mesh {
   /** Lo que un lado se separa de la superficie crece con su largo y con lo que gira la normal entre sus extremos. */
   const smoothEdge = (a: number, b: number): boolean => {
     const [s, t, long] = [spots[a]!, spots[b]!, far(a, b)];
-    return long < 0.16 && s.brass === t.brass && long * Math.acos(clamp(dot(s.n, t.n), -1)) < BEND;
+    const turn = Math.acos(clamp(dot(s.n, t.n), -1));
+    // Un lado corto que gira mucho está en una ranura: si se juntaran sus extremos, quedaría mellada.
+    return long < 0.1 && turn < 0.24 && Math.abs(s.brass) === 1 && s.brass === t.brass && long * turn < BEND;
   };
   const facing = (a: number, b: number, c: number): Vec => unit(cross(add(spots[b]!.p, spots[a]!.p, -1), add(spots[c]!.p, spots[a]!.p, -1)));
   const neighbours = (v: number): Set<number> => new Set([...around[v]!].flat().filter((other) => other !== v));
@@ -133,27 +137,36 @@ const EDGES = [
   [0, 0, 0, 0, 0, 1], [1, 0, 0, 1, 0, 1], [0, 1, 0, 0, 1, 1], [1, 1, 0, 1, 1, 1],
 ] as const;
 
-const parts: Buffer[] = [];
-for (const name of 'pnbrqk') {
-  const { points, index } = simplify(sculpt(name));
-  const count = points.length / STRIDE;
-  // Por vértice: posición en diezmilésimas, normal en 1/127 y si es de latón.
-  const vertices = Buffer.alloc(count * 10);
-  for (let i = 0; i < count; i++) {
-    for (let k = 0; k < 3; k++) {
-      vertices.writeInt16LE(Math.round(points[i * STRIDE + k]! * 10_000), i * 10 + k * 2);
-      vertices.writeInt8(Math.round(points[i * STRIDE + 3 + k]! * 127), i * 10 + 6 + k);
+/** Todas las mallas seguidas, como las lee `Renderer`. */
+function pack(): Buffer {
+  const parts: Buffer[] = [];
+  for (const name of 'pnbrqk') {
+    const { points, index } = simplify(sculpt(name));
+    const count = points.length / STRIDE;
+    // Por vértice: posición en diezmilésimas, normal en 1/32767 y cercanía del latón en 1/32767.
+    const vertices = Buffer.alloc(count * 14);
+    for (let i = 0; i < count; i++) {
+      for (let k = 0; k < 3; k++) {
+        vertices.writeInt16LE(Math.round(points[i * STRIDE + k]! * 10_000), i * 14 + k * 2);
+        vertices.writeInt16LE(Math.round(points[i * STRIDE + 3 + k]! * 32767), i * 14 + 6 + k * 2);
+      }
+      vertices.writeInt16LE(Math.round(points[i * STRIDE + 6]! * 32767), i * 14 + 12);
     }
-    vertices.writeInt8(points[i * STRIDE + 6]!, i * 10 + 9);
+    const head = Buffer.alloc(8);
+    head.writeUInt32LE(count, 0);
+    head.writeUInt32LE(index.length, 4);
+    parts.push(head, vertices, Buffer.from(new Uint16Array(index).buffer));
   }
-  const head = Buffer.alloc(8);
-  head.writeUInt32LE(count, 0);
-  head.writeUInt32LE(index.length, 4);
-  parts.push(head, vertices, Buffer.from(new Uint16Array(index).buffer));
+  return Buffer.concat(parts);
 }
+
 const root = new URL('../', import.meta.url);
 mkdirSync(new URL('public/stockfish/', root), { recursive: true });
-writeFileSync(new URL('public/figures.bin', root), Buffer.concat(parts));
+// Tallarlas lleva unos segundos: solo se repite si ha cambiado algo de lo que dependen.
+const figures = new URL('public/figures.bin', root);
+const sources = ['tools/prepare.ts', 'tools/sculptures.ts', 'src/scene/builder.ts', 'src/scene/math.ts'];
+const carved = statSync(figures, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+if (sources.some((file) => statSync(new URL(file, root)).mtimeMs > carved)) writeFileSync(figures, pack());
 for (const file of ['bin/stockfish-19-lite-single.js', 'bin/stockfish-19-lite-single.wasm', 'Copying.txt']) {
   copyFileSync(new URL(`node_modules/stockfish/${file}`, root), new URL(`public/stockfish/${file.replace('bin/', '')}`, root));
 }

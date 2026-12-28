@@ -83,7 +83,8 @@ void main(){
   float mist=kind==20||kind==30?0.:fog(p);if(mist>=1.){outColor=vec4(uFogColor,1.);return;}
   float gloss=vMat.x,metal=0.;vec3 glow=vCol*vMat.y;
   if(kind==30){
-    metal=vCol.r;vec3 q=vLocal*5.;float cloud=noise(q.xy+q.z*.7)+.5*noise(q.zy*2.2+q.x);float g=0.;
+    // Llega lo cerca que está el borde del latón: el corte se hace por píxel y sale limpio.
+    metal=smoothstep(-.5,.5,vCol.r/max(fwidth(vCol.r),1e-4));vec3 q=vLocal*5.;float cloud=noise(q.xy+q.z*.7)+.5*noise(q.zy*2.2+q.x);float g=0.;
     if(uFigKind.x>2.5)g=smoothstep(.1,.0,abs(sin((q.x*.7+q.y+q.z*.5)*1.2+cloud*6.)));
     else if(uFigKind.x>1.5)g=.75*smoothstep(.2,.9,sin(length(vLocal.xz+vec2(.5,0.))*70.+cloud*5.+vLocal.y*3.)*.5+.5);
     else if(uFigKind.x>.5)g=.7*smoothstep(.4,.0,abs(sin((q.x*.7+q.y+q.z*.5)*1.2+cloud*6.)))+.25*smoothstep(.6,1.3,cloud);

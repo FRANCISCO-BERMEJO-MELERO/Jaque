@@ -14,6 +14,8 @@ export interface Finish {
   /** Cuánto lo mece el viento, según la altura. */
   readonly sway?: number;
   readonly flat?: boolean;
+  /** Sin ninguna arista, por mucho que se doble: rocas, copas y terreno. */
+  readonly soft?: boolean;
   /** Superficie abierta que nunca se ve por detrás, como el terreno. */
   readonly oneSided?: boolean;
 }
@@ -22,6 +24,8 @@ export interface Flame { readonly at: Vec; readonly color: Vec; readonly size: n
 
 /** Números por vértice: posición, normal, color y acabado (brillo, luz propia, tipo, viento). */
 export const STRIDE = 13;
+/** Coseno del ángulo (unos 46°) a partir del cual dos caras vecinas forman arista. */
+const CREASE = 0.7;
 
 /** Construye mallas a partir de formas sencillas. */
 export class Builder {
@@ -63,7 +67,12 @@ export class Builder {
     const spans = ring ? wide : wide - 1;
     const points = rows.map((row) => row.map((p) => transform(this.#matrix, p)));
     const colors = rows.map((row) => row.map((p) => (typeof paint === 'function' ? paint(...p) : paint)));
-    const normals = rows.map((row) => row.map((): [number, number, number] => [0, 0, 0]));
+    const point = (row: readonly Vec[]): boolean => row.every((p) => Math.hypot(...add(p, row[0]!, -1)) < 1e-6);
+    // Las caras que tocan cada vértice. En una punta son todas las de la fila: es un solo vértice repetido.
+    const touching = rows.map((row) => {
+      const shared: Vec[] | null = point(row) ? [] : null;
+      return row.map((): Vec[] => shared ?? []);
+    });
     const faces: [number, number, number, number][] = [];
     let volume = 0;
     const [ox, oy, oz] = points.flat().reduce<Vec>((sum, p) => add(sum, p, 1 / (rows.length * wide)), [0, 0, 0]);
@@ -73,24 +82,23 @@ export class Builder {
       const normal = cross(add(c, a, -1), add(d, b, -1));
       volume += up ? normal[1] : dot(add(a, [ox, oy, oz], -1), normal);
       faces.push([j, i, j + 1, n]);
-      for (const [y, x] of [[j, i], [j, n], [j + 1, n], [j + 1, i]] as const) {
-        const sum = normals[y]![x]!;
-        for (let k = 0; k < 3; k++) sum[k]! += normal[k]!;
-      }
+      for (const [y, x] of [[j, i], [j, n], [j + 1, n], [j + 1, i]] as const) touching[y]![x]!.push(normal);
     }
     const flip = volume < 0 ? -1 : 1;
     // Al dibujar se descartan las caras de atrás. Los cuerpos cerrados giran todos en el mismo sentido vistos desde fuera;
     // las láminas y los tubos abiertos se ven también por detrás, así que llevan cada cara dos veces.
-    const point = (row: readonly Vec[]): boolean => row.every((p) => Math.hypot(...add(p, row[0]!, -1)) < 1e-6);
     const sheet = !finish.oneSided && !(ring && point(rows[0]!) && point(rows.at(-1)!));
     const heights = rows.map((row) => row.map((p) => p[1]));
     for (const [j, i, k, n] of faces) {
       const corners = [[j, i], [j, n], [k, n], [k, i]] as const;
       const [a, b, c, d] = corners.map(([y, x]) => points[y]![x]!) as [Vec, Vec, Vec, Vec];
       const flat = unit(cross(add(c, a, -1), add(d, b, -1)));
+      // Las caras que casi siguen el mismo plano se funden en una curva; las que forman arista, no.
+      const smoothed = corners.map(([y, x]): Vec => (finish.flat ? flat : unit(touching[y]![x]!.reduce<Vec>(
+        (sum, other) => (finish.soft || dot(other, flat) > CREASE * Math.hypot(...other) ? add(sum, other) : sum), [0, 0, 0]))));
       for (const t of sheet ? [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2] : flip > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
         const [y, x] = corners[t]!;
-        const normal = finish.flat ? flat : unit(normals[y]![x]!);
+        const normal = smoothed[t]!;
         this.#vertex(points[y]![x]!, [normal[0] * flip, normal[1] * flip, normal[2] * flip], colors[y]![x]!, finish, heights[y]![x]!);
       }
     }
@@ -117,19 +125,19 @@ export class Builder {
   }
 
   /** Torno: gira un perfil [radio, altura]. */
-  lathe(profile: readonly (readonly [number, number])[], paint: Paint, finish: Finish = {}, sides = 12): void {
+  lathe(profile: readonly (readonly [number, number])[], paint: Paint, finish: Finish = {}, sides = 24): void {
     this.grid(profile.map(([r, y]) => Array.from({ length: sides }, (_, i): Vec => {
       const a = (i / sides) * Math.PI * 2;
       return [r * Math.cos(a), y, r * Math.sin(a)];
     })), paint, finish);
   }
 
-  cone(radius: number, height: number, paint: Paint, finish: Finish = {}, sides = 10, top = 0): void {
+  cone(radius: number, height: number, paint: Paint, finish: Finish = {}, sides = 18, top = 0): void {
     this.lathe([[0, 0], [radius, 0], [top, height], [0, height]], paint, finish, sides);
   }
 
   /** Bola, deformada con ruido para rocas, copas y nubes. */
-  ball(radius: number, paint: Paint, { rough = 0, grain = 1.7, detail = 9, squash = 1, ...finish }: Finish & {
+  ball(radius: number, paint: Paint, { rough = 0, grain = 1.7, detail = 14, squash = 1, ...finish }: Finish & {
     rough?: number; grain?: number; detail?: number; squash?: number;
   } = {}): void {
     const seed = this.random() * 50;
@@ -139,7 +147,7 @@ export class Builder {
       const d: Vec = [Math.sin(v) * Math.cos(u), Math.cos(v), Math.sin(v) * Math.sin(u)];
       const r = radius * (1 + rough * (noise(d[0] * grain + seed, d[1] * grain + seed, d[2] * grain) * 2 - 1));
       return [d[0] * r, d[1] * r * squash, d[2] * r];
-    })), paint, finish);
+    })), paint, { soft: true, ...finish });
   }
 
   /** Prisma de base convexa [x, z] con el canto superior biselado. */
@@ -152,14 +160,20 @@ export class Builder {
   }
 
   box(w: number, h: number, d: number, paint: Paint, finish: Finish = {}, bevel = Math.min(0.05, w / 5, h / 3, d / 5), taper = 1): void {
-    const [x, z, c] = [w / 2, d / 2, bevel * 0.8];
-    // El bisel superior se calcula lado a lado para que no dependa de la proporción.
-    const ring = (y: number, k: number): Vec[] => {
-      const [a, b] = [x * taper ** (y > h / 2 ? 1 : 0) - k, z * taper ** (y > h / 2 ? 1 : 0) - k];
-      return ([[-a + c, -b], [a - c, -b], [a, -b + c], [a, b - c], [a - c, b], [-a + c, b], [-a, b - c], [-a, -b + c]] as const)
-        .map(([px, pz]): Vec => [px, y, pz]);
+    // Los cantos se redondean con varias caras; en los objetos pequeños no se nota y basta una.
+    const steps = bevel < 0.03 ? 1 : 3;
+    const turns = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * (Math.PI / 2));
+    const ring = (y: number, inset: number): Vec[] => {
+      const k = y > h / 2 ? taper : 1;
+      const [x, z] = [(w / 2) * k - bevel, (d / 2) * k - bevel];
+      return ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sz], corner) => turns.map((turn): Vec => {
+        const angle = turn + corner * (Math.PI / 2);
+        return [sx * x + (bevel - inset) * Math.cos(angle), y, sz * z + (bevel - inset) * Math.sin(angle)];
+      }));
     };
-    this.grid([ring(0, 0).map((): Vec => [0, 0, 0]), ring(0, 0), ring(h - bevel, 0), ring(h, bevel), ring(h, 0).map((): Vec => [0, h, 0])], paint, { flat: true, ...finish });
+    const lid = (y: number): Vec[] => ring(y, 0).map((): Vec => [0, y, 0]);
+    const rounded = turns.map((turn) => ring(h - bevel * (1 - Math.sin(turn)), bevel * (1 - Math.cos(turn)) * 0.98));
+    this.grid([lid(0), ring(0, 0), ...rounded, lid(h)], paint, finish);
   }
 
   polygon(sides: number, radius: number, turn = 0): [number, number][] {
@@ -210,7 +224,7 @@ export class Builder {
   }
 
   /** Tubo que sigue unos puntos, cada uno con su radio: troncos, ramas y corales. */
-  tube(path: readonly (readonly [number, number, number, number])[], paint: Paint, finish: Finish = {}, sides = 6): void {
+  tube(path: readonly (readonly [number, number, number, number])[], paint: Paint, finish: Finish = {}, sides = 10): void {
     this.grid(path.map(([x, y, z, r], i) => {
       const [a, b] = [path[Math.max(0, i - 1)]!, path[Math.min(path.length - 1, i + 1)]!];
       const along = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);

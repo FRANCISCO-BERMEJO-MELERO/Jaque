@@ -119,7 +119,7 @@ export class Renderer {
     }
     this.#board = this.#mesh(b.mesh());
     const c = new Builder(5);
-    c.ball(1, [0, 0, 0], { rough: 0.55, detail: 5, flat: true, kind: KIND.figure, glow: 1 });
+    c.ball(1, [-1, 0, 0], { rough: 0.55, detail: 5, flat: true, kind: KIND.figure, glow: 1 });
     this.#chunk = this.#mesh(c.mesh());
     this.#loadFigures(figures);
 
@@ -199,12 +199,12 @@ export class Renderer {
       const [vertices, indices] = [data.getUint32(at, true), data.getUint32(at + 4, true)];
       at += 8;
       const points = new Float32Array(vertices * STRIDE);
-      for (let i = 0; i < vertices; i++, at += 10) {
+      for (let i = 0; i < vertices; i++, at += 14) {
         for (let k = 0; k < 3; k++) {
           points[i * STRIDE + k] = data.getInt16(at + k * 2, true) / 10_000;
-          points[i * STRIDE + 3 + k] = data.getInt8(at + 6 + k) / 127;
+          points[i * STRIDE + 3 + k] = data.getInt16(at + 6 + k * 2, true) / 32767;
         }
-        points[i * STRIDE + 6] = data.getInt8(at + 9);
+        points[i * STRIDE + 6] = data.getInt16(at + 12, true) / 32767;
         points[i * STRIDE + 11] = KIND.figure;
       }
       const mesh = this.#mesh(points);

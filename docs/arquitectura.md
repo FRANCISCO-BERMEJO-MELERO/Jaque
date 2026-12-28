@@ -120,6 +120,12 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 
 **Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y las de lo que se mueve, solo si algo ha cambiado de sitio. Después la escena, el líquido y las partículas. Al final, el resplandor, el ajuste de color y el suavizado de los bordes (FXAA).
 
+**Que se vean lisas.** Tres cosas lo consiguen, y conviene no perderlas:
+
+- `polygon`, en `tools/sculptures.ts`, redondea los cantos del perfil y `carve`, los de lo que se recorta. Una arista viva no coincide con la rejilla de `sculpt` y sale con dientes.
+- En las figuras, `aCol.r` no dice si un vértice es de latón, sino lo cerca que está del borde. El corte se hace por píxel, en `WORLD_FRAGMENT`.
+- `Builder.grid` funde las caras vecinas en una curva, salvo si forman arista (`CREASE`). `flat` deja todas las caras planas, como en los cristales, y `soft` las funde todas, como en rocas, copas y terreno.
+
 **Que se reconozcan las figuras.** En la partida miden unos cincuenta píxeles, así que hay tres ayudas:
 
 - Un contorno, oscuro en las blancas y claro en las negras (`INK`). Es la misma malla algo más grande, de la que solo se dibuja la cara de atrás. La figura elegida lo lleva dorado. Va empujado un poco hacia el fondo (`polygonOffset`) para que no asome a puntos por los pliegues.
@@ -135,7 +141,7 @@ Desde arriba no hay figuras 3D: `#drawFlats` pinta las planas de `flat.ts` encim
 - La escena se dibuja de delante hacia atrás: figuras, tablero, decorado y, al final, el terreno.
 - No se dibujan las caras de atrás. `Builder.grid` orienta los cuerpos cerrados y duplica las caras de láminas y tubos abiertos, que se ven por los dos lados. `oneSided` lo evita en el terreno y el líquido.
 - Lo que la niebla tapa del todo no se ilumina.
-- `simplify`, en `tools/prepare.ts`, quita de las figuras los triángulos que no aportan forma. `BEND` dice cuánto.
+- `simplify`, en `tools/prepare.ts`, quita de las figuras los triángulos que no aportan forma. `BEND` dice cuánto. Un lado corto que gira mucho no se toca: está en una ranura.
 
 Si los fotogramas tardan más de 20 ms de forma continuada, `quality` baja la resolución de la escena por pasos, hasta algo más de la mitad. El lienzo no cambia de tamaño: la ampliación se hace en `FINAL_FRAGMENT`, que afina el detalle y suaviza los bordes. Si la hiciera el navegador, se verían los píxeles. Cuando va bien un rato, prueba a subirla; cada bajada dobla la espera. En pantallas de más de 110 Hz se dibuja uno de cada dos fotogramas.
 
@@ -177,7 +183,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | Archivo | Quién lo genera | ¿En el repositorio? |
 | --- | --- | --- |
 | `src/openings/lines.ts` | `node tools/openings.ts carpeta`, a mano y solo si cambia el catálogo | Sí |
-| `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build` | No |
+| `public/figures.bin` | `tools/prepare.ts`, antes de `dev` y `build`, si ha cambiado su código | No |
 | `public/stockfish/` | `tools/prepare.ts`, desde `node_modules` | No |
 | `src/scene/thumbs/*.jpg` | A mano: capturas de 600 × 375 de la muestra de «Personalizar», sin el panel | Sí |
 | `src/ui/covers/*.webp` | A mano, desde `/tools/covers/` con `npm run dev`; las escenas están en `tools/covers/covers.ts` | Sí |
@@ -213,5 +219,5 @@ El 3D, la cámara y la interfaz no tienen pruebas en el repositorio: se comprueb
 
 - No se ha probado en un móvil real ni en Safari.
 - No se han jugado partidas enteras contra cada nivel en la interfaz.
-- En el ordenador de desarrollo, con la gráfica integrada a 1920 × 1080 y sin bajar la resolución, un fotograma cuesta entre 17 y 24 ms según el escenario. Con el ajuste automático se queda por encima de 60 por segundo.
+- En el ordenador de desarrollo, con la gráfica integrada a 1920 × 1080 y sin bajar la resolución, un fotograma cuesta 23 ms en el patio y 28 ms en la selva. Con la resolución más baja del ajuste automático son 13 y 15 ms.
 - En perspectiva, el rey y la dama tapan un poco a una figura alta que tengan justo detrás.

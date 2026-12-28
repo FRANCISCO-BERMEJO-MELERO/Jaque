@@ -240,7 +240,7 @@ export const ARENAS = {
         const [x, z] = [-7.4 - row * 0.95, -8.5 + i * 1.05];
         kit.put(x, z, () => {
           b.box(0.06, 0.75, 0.06, p.WOOD);
-          b.at({ y: 0.5 }, () => b.at({ sz: 1.7 }, () => b.ball(0.3, p.vary(b, C('#5d7f2c')), { kind: KIND.leaves, rough: 0.4, sway: 0.3, detail: 7 })));
+          b.at({ y: 0.5 }, () => b.at({ sz: 1.7 }, () => b.ball(0.3, p.vary(b, C('#5d7f2c')), { kind: KIND.leaves, rough: 0.32, sway: 0.3, detail: 11 })));
           for (let k = 0; k < 3; k++) b.at({ x: 0.26, y: 0.4, z: k * 0.25 - 0.25 }, () => b.ball(0.085, C('#4b1c4f'), { detail: 5, gloss: 0.5 }));
         }, {}, 0.4);
       }
@@ -620,7 +620,7 @@ export const ARENAS = {
       const any = (): Vec => corals[Math.floor(b.random() * corals.length)]!;
       const stone = C('#8fa8a4');
       podium(kit, stone, C('#d8b45a'), { kind: KIND.ashlar }, (x) => {
-        for (const s of [-1, 1]) b.at({ rx: s * 0.42, z: s * 0.12 }, () => b.lathe([[0, 0], [0.3, 0.08], [0.46, 0.3], [0.4, 0.42], [0, 0.2]], x < 0 ? C('#ffc9c0') : C('#d8c4f4'), { gloss: 0.8, flat: true }, 12));
+        for (const s of [-1, 1]) b.at({ rx: s * 0.42, z: s * 0.12 }, () => b.lathe([[0, 0], [0.3, 0.08], [0.46, 0.3], [0.4, 0.42], [0, 0.2]], x < 0 ? C('#ffc9c0') : C('#d8c4f4'), { gloss: 0.8 }));
         b.at({ y: 0.42 }, () => { b.ball(0.2, C('#fff4ec'), { gloss: 1.4, glow: 0.25 }); b.flame(0, [0.5, 0.9, 1]); });
       });
       kit.put(4.4, -10.4, () => b.at({ rz: 0.32, rx: -0.12, y: 0.5 }, () => p.boat(b, 6.4, C('#4f7a80'))), { ry: 0.35 }, 3);
@@ -764,7 +764,7 @@ export function raise(name: ArenaName): BuiltArena {
   })), (x, y, z) => {
     const steep = Math.hypot(arena.height(x + e, z) - arena.height(x - e, z), arena.height(x, z + e) - arena.height(x, z - e)) / (2 * e);
     return arena.ground(x, z, y, clamp(steep * 0.6));
-  }, { kind: KIND.soil, ...arena.groundFinish, oneSided: true }, false, true);
+  }, { kind: KIND.soil, ...arena.groundFinish, oneSided: true, soft: true }, false, true);
   let liquid: Float32Array | null = null;
   if (arena.liquid) {
     const { y } = arena.liquid;

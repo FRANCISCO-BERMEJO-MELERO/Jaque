@@ -7,8 +7,8 @@ export type Point = readonly [number, number];
 export type Solid = (x: number, y: number, z: number) => number;
 export interface Sculpture {
   readonly solid: Solid;
-  /** Qué partes son de latón. */
-  readonly brass: (x: number, y: number, z: number) => boolean;
+  /** Cuánto se adentra el punto en una parte de latón; negativo, lo que falta para llegar a ella. */
+  readonly brass: Solid;
 }
 
 export const clamp = (x: number, low = 0, high = 1): number => Math.min(high, Math.max(low, x));
@@ -36,16 +36,19 @@ const ball = (y: number, radius: number): Point[] =>
     return [radius * Math.cos(angle), y + radius * Math.sin(angle)];
   });
 
-/** Distancia a un polígono, precalculada en una rejilla porque se consulta millones de veces. */
-function polygon(points: readonly Point[], [x0, y0]: Point, [x1, y1]: Point): (x: number, y: number) => number {
-  const step = 0.006;
-  const columns = Math.ceil((x1 - x0) / step) + 2;
-  const rows = Math.ceil((y1 - y0) / step) + 2;
+/**
+ * Distancia a un polígono, precalculada en una rejilla porque se consulta millones de veces.
+ * Entre sus puntos se interpola con una curva (B-spline cúbica) que no pasa por ellos sino cerca: así los cantos
+ * salen redondeados y los brillos corren sin saltos. `step` es, más o menos, el radio de ese redondeo.
+ */
+function polygon(points: readonly Point[], [x0, y0]: Point, [x1, y1]: Point, step = 0.015): (x: number, y: number) => number {
+  const columns = Math.ceil((x1 - x0) / step) + 4;
+  const rows = Math.ceil((y1 - y0) / step) + 4;
   const grid = new Float32Array(columns * rows);
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
-      const px = x0 + column * step;
-      const py = y0 + row * step;
+      const px = x0 + (column - 1) * step;
+      const py = y0 + (row - 1) * step;
       let nearest = Infinity;
       let inside = false;
       points.forEach(([ax, ay], i) => {
@@ -59,25 +62,27 @@ function polygon(points: readonly Point[], [x0, y0]: Point, [x1, y1]: Point): (x
       grid[row * columns + column] = inside ? -nearest : nearest;
     }
   }
+  const weights = (f: number): readonly number[] =>
+    [(1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f * f + 4) / 6, (-3 * f ** 3 + 3 * f * f + 3 * f + 1) / 6, f ** 3 / 6];
   return (x, y) => {
     const cx = clamp(x, x0, x1);
     const cy = clamp(y, y0, y1);
     const u = (cx - x0) / step;
     const v = (cy - y0) / step;
-    const at = Math.floor(v) * columns + Math.floor(u);
-    const fu = u % 1;
-    const fv = v % 1;
-    const low = grid[at]! * (1 - fu) + grid[at + 1]! * fu;
-    const high = grid[at + columns]! * (1 - fu) + grid[at + columns + 1]! * fu;
-    return low * (1 - fv) + high * fv + Math.hypot(x - cx, y - cy);
+    const [across, up] = [weights(u % 1), weights(v % 1)];
+    let sum = 0;
+    for (let row = 0; row < 4; row++) for (let column = 0; column < 4; column++) {
+      sum += up[row]! * across[column]! * grid[(Math.floor(v) + row) * columns + Math.floor(u) + column]!;
+    }
+    return sum + Math.hypot(x - cx, y - cy);
   };
 }
 
 /** Pieza de torno: gira un perfil [radio, altura] alrededor del eje. */
 function lathe(profile: readonly Point[]): Solid {
   const mirrored = [...profile, ...[...profile].reverse().map(([r, y]): Point => [-r, y])];
-  const outline = polygon(mirrored, [0, -0.05], [0.45, 1.65]);
-  return (x, y, z) => outline(Math.hypot(x, z), y) - 0.008;
+  const outline = polygon(mirrored, [0, -0.05], [0.45, 1.35]);
+  return (x, y, z) => outline(Math.hypot(x, z), y) - 0.004;
 }
 
 const box = (x: number, y: number, z: number, [a, b, c]: Vec, round: number): number => {
@@ -91,13 +96,20 @@ const blend = (a: number, b: number, k: number): number => {
   return b * (1 - h) + a * h - k * h * (1 - h);
 };
 
+/** Quita `cut` de `solid` y remata el canto con un redondeo de radio `k`. */
+const carve = (solid: number, cut: number, k = 0.014): number => -blend(-solid, cut, k);
+
 const foot = (r: number): Point[] => [
-  [0, 0], [r, 0], [r + 0.012, 0.03], [r, 0.07], [r - 0.035, 0.085], [r - 0.03, 0.115], [r - 0.06, 0.15],
+  [0, 0], [r - 0.012, 0], ...curve([r, 0.012], [r + 0.022, 0.045], [r - 0.012, 0.08]), [r - 0.045, 0.086],
+  ...curve([r - 0.045, 0.1], [r - 0.024, 0.128], [r - 0.06, 0.15]),
 ];
+/** Medio aro visto de perfil: el canto de un anillo. */
+const ringed = (r: number, y: number, radius: number): Point[] =>
+  Array.from({ length: 13 }, (_, i): Point => [r + radius * Math.cos((i / 12 - 0.5) * Math.PI), y + radius * Math.sin((i / 12 - 0.5) * Math.PI)]);
 const collar = (r: number, y: number): Point[] => [
-  [r - 0.05, y], [r, y + 0.012], [r + 0.008, y + 0.03], [r, y + 0.048], [r - 0.05, y + 0.06],
+  [r - 0.06, y - 0.004], ...ringed(r - 0.024, y + 0.03, 0.034), [r - 0.06, y + 0.064],
 ];
-const band = (from: number, to: number) => (_x: number, y: number): boolean => y > from && y < to;
+const band = (from: number, to: number): Solid => (_x, y) => Math.min(y - from, to - y);
 
 /**
  * En la partida cada figura mide unos cincuenta píxeles y se ve desde arriba. Por eso son bajas y anchas
@@ -120,8 +132,8 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
         const angle = Math.atan2(z, x);
         const turned = angle - sector * Math.floor(angle / sector) - sector / 2;
         const radius = Math.hypot(x, z);
-        const slot = box(radius * Math.cos(turned) - 0.27, y - 0.8, radius * Math.sin(turned), [0.14, 0.13, 0.07], 0.01);
-        return Math.max(body(x, y, z), -slot);
+        const slot = box(radius * Math.cos(turned) - 0.27, y - 0.8, radius * Math.sin(turned), [0.14, 0.13, 0.07], 0.02);
+        return carve(body(x, y, z), slot);
       },
       brass: band(0.412, 0.488),
     };
@@ -136,10 +148,10 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
       solid: (x, y, z) => {
         const px = x - 0.13;
         const py = y - 0.76;
-        const cut = box(px * Math.cos(tilt) + py * Math.sin(tilt), -px * Math.sin(tilt) + py * Math.cos(tilt), z, [0.17, 0.032, 0.4], 0.004);
-        return Math.max(body(x, y, z), -cut);
+        const cut = box(px * Math.cos(tilt) + py * Math.sin(tilt), -px * Math.sin(tilt) + py * Math.cos(tilt), z, [0.17, 0.03, 0.4], 0.012);
+        return carve(body(x, y, z), cut);
       },
-      brass: (_x, y) => (y > 0.362 && y < 0.438) || y > 0.885,
+      brass: (_x, y) => Math.max(Math.min(y - 0.362, 0.438 - y), y - 0.885),
     };
   },
   q: () => {
@@ -163,9 +175,9 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
       solid: (x, y, z) => {
         const [a, b] = around(x, z, sector / 2);
         const notch = Math.hypot(a - 0.315, y - 0.885, b) - 0.09;
-        return Math.min(Math.max(body(x, y, z), -notch), pearl(x, y, z));
+        return Math.min(carve(body(x, y, z), notch), pearl(x, y, z));
       },
-      brass: (x, y, z) => (y > 0.452 && y < 0.528) || (y > 0.8 && Math.hypot(x, z) < 0.14) || pearl(x, y, z) < 0.008,
+      brass: (x, y, z) => Math.max(Math.min(y - 0.452, 0.528 - y), Math.min(y - 0.8, 0.14 - Math.hypot(x, z)), 0.008 - pearl(x, y, z)),
     };
   },
   k: () => {
@@ -174,12 +186,12 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
       ...curve([0.165, 0.57], [0.18, 0.68], [0.25, 0.77]), [0.25, 0.82], ...curve([0.23, 0.83], [0.16, 0.89], [0, 0.9]),
     ]);
     return {
-      solid: (x, y, z) => Math.min(
-        body(x, y, z),
-        box(x, y - 1.05, z, [0.062, 0.2, 0.062], 0.016),
-        box(x, y - 1.08, z, [0.185, 0.062, 0.062], 0.016),
-      ),
-      brass: (_x, y) => (y > 0.492 && y < 0.568) || y > 0.902,
+      solid: (x, y, z) => blend(body(x, y, z), blend(
+        box(x, y - 1.05, z, [0.06, 0.2, 0.056], 0.026),
+        box(x, y - 1.08, z, [0.185, 0.06, 0.056], 0.026),
+        0.02,
+      ), 0.014),
+      brass: (_x, y) => Math.max(Math.min(y - 0.492, 0.568 - y), y - 0.905),
     };
   },
   n: () => {
@@ -210,14 +222,16 @@ export const SCULPTURES: Readonly<Record<string, () => Sculpture>> = {
         solid += 0.009 * mane * Math.sin(y * 62 + px * 26);
         const eye = Math.hypot(px + 0.135, y - 0.83, Math.abs(pz) - half + 0.012) - 0.026;
         const nostril = Math.hypot(px + 0.29, y - 0.655, Math.abs(pz) - half + 0.012) - 0.018;
-        solid = Math.min(Math.max(solid, -(eye - 0.012), -nostril), eye);
+        solid = Math.min(carve(carve(solid, eye - 0.012), nostril), eye);
         return small * blend(base(x, y, z), solid * 0.85, 0.02);
       },
       brass: (ex, ey, ez) => {
         const [x, y, z] = [ex / small, ey / small, ez / small];
         const [px, pz] = local(x, z);
-        return (y > 0.192 && y < 0.268 && Math.hypot(x, z) > 0.19)
-          || Math.hypot(px + 0.135, y - 0.83, Math.abs(pz) - 0.105) < 0.036;
+        return Math.max(
+          Math.min(y - 0.192, 0.268 - y, Math.hypot(x, z) - 0.19),
+          0.03 - Math.hypot(px + 0.135, y - 0.83, Math.abs(pz) - 0.105),
+        );
       },
     };
   },
