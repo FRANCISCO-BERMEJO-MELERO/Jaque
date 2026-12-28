@@ -5,6 +5,7 @@ import { Stockfish } from '../engine/stockfish.ts';
 import { addMark, createGame, describeResult, openGame, resign, undoCount, updateGame } from '../games/record.ts';
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
+import { allToPgn, merge, readBackup, toBackup, toPgn } from '../games/transfer.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
 import type { Color, Move, PieceType, Promotion, Square } from '../rules/index.ts';
 import type { Catalog } from '../openings/catalog.ts';
@@ -349,7 +350,7 @@ function drawNote(): void {
 
   const parts: string[] = [];
   if (mark) {
-    parts.push(`<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span><small>${nameOf(game, ply)}</small></h3><p>${mark.comment}</p>`);
+    parts.push(`<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span><small>${nameOf(game, ply)}</small></h3><p>${escape(mark.comment)}</p>`);
   } else if (ply < 0) parts.push(`<p>${reviewing ? 'Avanza para ver la valoración de cada jugada.' : 'Aquí saldrá la valoración de cada jugada tuya.'}</p>`);
   else parts.push(`<p>${judging ? 'Valorando la jugada…' : 'Esta jugada está sin valorar.'}</p>`);
 
@@ -896,12 +897,14 @@ async function showGames(): Promise<void> {
   if (screen !== 'games') return;
   listed = games;
   picture(games[0]);
-  drawer('Mis partidas', games.length === 0 ? '<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>'
-    : `<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
+  const transfer = `<div class="transfer">${games.length > 0 ? '<button type="button" data-go="backup">Guardar copia</button>' : ''}<button type="button" data-go="restore">Importar copia</button>${games.length > 0 ? '<button type="button" data-go="pgn">Exportar en PGN</button>' : ''}</div>`;
+  drawer('Mis partidas', games.length === 0 ? `<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>${transfer}`
+    : `${transfer}<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
         <span class="score ${outcome(one)}">${points(one)}</span>
         <span class="names"><small>Blancas</small><b>${escape(one.names.w)}</b><small>Negras</small><b>${escape(one.names.b)}</b></span>
         <span class="line">${opening(one)}</span><span class="book" data-book="${one.id}"></span>
         <small>${one.result ? `${capital(describeResult(one.result, one.names).detail)}. ` : ''}${when(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
+        <button type="button" data-export="${one.id}" aria-label="Exportar en PGN la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">${iconHtml('save')}</button>
         <button type="button" data-delete="${one.id}" aria-label="Borrar la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">${iconHtml('trash')}</button></li>`).join('')}</ul>`);
   try {
     await loadCatalog();
@@ -915,6 +918,50 @@ async function showGames(): Promise<void> {
       if (one) box.textContent = describeOpening(Game.replay(one.moves.slice(0, 40), one.startFen));
     } catch { /* Una partida dañada se queda sin nombre. */ }
   }
+}
+
+/** Entrega un fichero como una descarga. */
+function download(name: string, text: string, type: string): void {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  // Algunos navegadores leen el enlace un poco después del clic.
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+const today = (): string => new Intl.DateTimeFormat('sv').format(new Date());
+
+function exportGame(id: string): void {
+  const one = listed.find((candidate) => candidate.id === id);
+  if (!one) return;
+  try {
+    download(`jaque-${new Intl.DateTimeFormat('sv').format(one.created)}.pgn`, toPgn(one), 'application/x-chess-pgn');
+  } catch {
+    say('Esa partida está dañada y no se puede exportar');
+  }
+}
+
+/** Junta las partidas de una copia con las que hay. */
+function restore(): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.addEventListener('change', async () => {
+    const [file] = input.files ?? [];
+    if (!file) return;
+    try {
+      const { games, damaged } = readBackup(await file.text());
+      const { changed, added } = merge(await listGames(), games);
+      for (const one of changed) await saveGame(one);
+      if (screen === 'games') await showGames();
+      const updated = changed.length - added;
+      const parts = [added > 0 ? plural(added, 'partida nueva', 'partidas nuevas') : '', updated > 0 ? plural(updated, 'actualizada', 'actualizadas') : ''].filter(Boolean);
+      await ask(`<h2>Copia importada</h2><p>${parts.length > 0 ? `${parts.join(' y ')}.` : 'Ya lo tenías todo.'}${damaged > 0 ? ` ${plural(damaged, 'partida dañada', 'partidas dañadas')} sin importar.` : ''}</p>`, { close: 'Cerrar' });
+    } catch (error) {
+      await ask(`<h2>No se ha podido importar</h2><p>${escape(error instanceof Error ? error.message : 'Error desconocido')}.</p>`, { close: 'Cerrar' });
+    }
+  });
+  input.click();
 }
 
 function showSettings(): void {
@@ -956,7 +1003,9 @@ function listen(): void {
   const actions: Record<string, () => void> = {
     games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), settings: showSettings, back,
     resume: () => void openSaved(find('resume').dataset.id!),
-    menu: home,
+    menu: home, restore,
+    backup: () => download(`jaque-copia-${today()}.json`, toBackup(listed), 'application/json'),
+    pgn: () => download(`jaque-partidas-${today()}.pgn`, allToPgn(listed), 'application/x-chess-pgn'),
     undo, hint: () => void help(), resign: () => void giveUp('resign'), draw: () => void giveUp('draw'),
     top: () => {
       const top = document.body.classList.toggle('top');
@@ -976,7 +1025,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-tab],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],[data-tab],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -984,7 +1033,7 @@ function listen(): void {
       void seek(Math.round((event.clientX - left) / width * game.moves.length));
     }
     if (!target) return;
-    const { go, at, open, delete: gone, tab: nextTab, set, act, next, step, line: row, first, practice } = target.dataset;
+    const { go, at, open, delete: gone, export: sent, tab: nextTab, set, act, next, step, line: row, first, practice } = target.dataset;
     if (next) {
       const [from, to, promotion] = next.split(' ');
       const grown = Game.replay(view.game.notation('en'));
@@ -999,6 +1048,7 @@ function listen(): void {
     if (go) actions[go]?.();
     else if (at) { stop(); void seek(Number(at)); }
     else if (open) void openSaved(open);
+    else if (sent) exportGame(sent);
     else if (gone) void ask('<h2>¿Borrar esta partida?</h2><p>No se puede recuperar.</p>', { yes: 'Borrar', no: 'Conservar' }).then(async (answer) => {
       if (answer !== 'yes') return;
       await deleteGame(gone);

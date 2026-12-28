@@ -62,6 +62,8 @@ Cada nivel, en `LEVELS`, tiene tres ajustes:
 
 En las ocho primeras medias jugadas también el nivel máximo varía un poco, para no repetir siempre la misma partida.
 
+**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
+
 ## Valoración: `src/review/`
 
 `new Reviewer(motor, partida, posiciónInicial, señal).judge(n)` valora la jugada número `n` y devuelve un `Mark`: categoría, comentario, probabilidad de ganar de las blancas, puntos perdidos y la jugada mejor. Trabaja con una copia de la partida y analiza cada posición una sola vez.
