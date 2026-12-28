@@ -71,6 +71,10 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 **Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Lo estudiado viaja en la misma copia y lo junta `mergeStudy`: de cada línea queda la repasada más recientemente, y lo aprendido en cualquiera de los dos cuenta como aprendido. De cada reto queda la mejor nota y, de cada capítulo, el último repaso. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
 
+### Motor propio
+
+Aún no está conectado: `PROYECTO.md` dice qué le falta. **`own.ts`** busca y valora sobre un tablero propio, sin usar `src/rules/`, que es más lento; las pruebas comparan los dos. **`uci.ts`** le da las órdenes de UCI y **`own.worker.ts`** lo pone en un worker. Para probarlo, basta con pasar ese worker a la clase `Stockfish`.
+
 ## Valoración: `src/review/`
 
 **`topics.ts`** dice qué capítulo del curso trata de cada error. Lo saca del comentario guardado, para que valga con partidas ya valoradas: si se cambia una frase de `whyBad`, hay que mirar `TOPICS`.
