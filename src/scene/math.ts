@@ -11,7 +11,7 @@ export const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1]
 export const dot = (a: Vec, b: Vec): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const unit = (v: Vec): Vec => {
-  const l = Math.hypot(...v) || 1;
+  const l = Math.sqrt(dot(v, v)) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 export const mix = (a: Vec, b: Vec, t: number): Vec => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -34,12 +34,14 @@ const hash = (i: number, j: number, k: number): number => {
   const v = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
   return v - Math.floor(v);
 };
+const plane = (i: number, j: number, k: number, u: number, v: number): number =>
+  lerp(lerp(hash(i, j, k), hash(i + 1, j, k), u), lerp(hash(i, j + 1, k), hash(i + 1, j + 1, k), u), v);
 export function noise(x: number, y: number, z = 0): number {
   const [i, j, k] = [Math.floor(x), Math.floor(y), Math.floor(z)];
   const [u, v, w] = [smooth(0, 1, x - i), smooth(0, 1, y - j), smooth(0, 1, z - k)];
-  const plane = (n: number): number =>
-    lerp(lerp(hash(i, j, n), hash(i + 1, j, n), u), lerp(hash(i, j + 1, n), hash(i + 1, j + 1, n), u), v);
-  return lerp(plane(k), plane(k + 1), w);
+  const near = plane(i, j, k, u, v);
+  // En dos dimensiones no hace falta el plano siguiente: es la mitad del trabajo al levantar un escenario.
+  return w === 0 ? near : lerp(near, plane(i, j, k + 1, u, v), w);
 }
 export const fbm = (x: number, y: number, z = 0): number =>
   noise(x, y, z) * 0.55 + noise(x * 2.1, y * 2.1, z * 2.1) * 0.29 + noise(x * 4.3, y * 4.3, z * 4.3) * 0.16;

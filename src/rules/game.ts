@@ -38,6 +38,8 @@ export class Game {
   readonly #positions: Position[];
   readonly #keys: string[];
   readonly #moves: Move[] = [];
+  /** Notación ya calculada: la interfaz la pide entera en cada jugada. */
+  readonly #texts: Readonly<Record<NotationLanguage, string[]>> = { en: [], es: [] };
 
   constructor(fen: string = START_FEN) {
     const start = parseFen(fen);
@@ -111,12 +113,15 @@ export class Game {
     if (move) {
       this.#positions.pop();
       this.#keys.pop();
+      for (const texts of Object.values(this.#texts)) texts.splice(this.#moves.length);
     }
     return move;
   }
 
   /** Las jugadas de la partida en notación habitual. */
   notation(language: NotationLanguage = 'en'): string[] {
-    return this.#moves.map((move, index) => toSan(this.#positions[index]!, move, language));
+    const texts = this.#texts[language];
+    for (let i = texts.length; i < this.#moves.length; i++) texts.push(toSan(this.#positions[i]!, this.#moves[i]!, language));
+    return [...texts];
   }
 }

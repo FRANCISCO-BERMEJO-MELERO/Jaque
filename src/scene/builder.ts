@@ -14,6 +14,8 @@ export interface Finish {
   /** Cuánto lo mece el viento, según la altura. */
   readonly sway?: number;
   readonly flat?: boolean;
+  /** Superficie abierta que nunca se ve por detrás, como el terreno. */
+  readonly oneSided?: boolean;
 }
 export type Paint = Vec | ((x: number, y: number, z: number) => Vec);
 export interface Flame { readonly at: Vec; readonly color: Vec; readonly size: number; readonly smoke: boolean }
@@ -23,7 +25,8 @@ export const STRIDE = 13;
 
 /** Construye mallas a partir de formas sencillas. */
 export class Builder {
-  readonly data: number[] = [];
+  #data = new Float32Array(STRIDE * 4096);
+  #size = 0;
   readonly flames: Flame[] = [];
   readonly random: () => number;
   #matrix: Mat = pose({});
@@ -76,12 +79,16 @@ export class Builder {
       }
     }
     const flip = volume < 0 ? -1 : 1;
+    // Al dibujar se descartan las caras de atrás. Los cuerpos cerrados giran todos en el mismo sentido vistos desde fuera;
+    // las láminas y los tubos abiertos se ven también por detrás, así que llevan cada cara dos veces.
+    const point = (row: readonly Vec[]): boolean => row.every((p) => Math.hypot(...add(p, row[0]!, -1)) < 1e-6);
+    const sheet = !finish.oneSided && !(ring && point(rows[0]!) && point(rows.at(-1)!));
     const heights = rows.map((row) => row.map((p) => p[1]));
     for (const [j, i, k, n] of faces) {
       const corners = [[j, i], [j, n], [k, n], [k, i]] as const;
       const [a, b, c, d] = corners.map(([y, x]) => points[y]![x]!) as [Vec, Vec, Vec, Vec];
       const flat = unit(cross(add(c, a, -1), add(d, b, -1)));
-      for (const t of [0, 1, 2, 0, 2, 3]) {
+      for (const t of sheet ? [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2] : flip > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
         const [y, x] = corners[t]!;
         const normal = finish.flat ? flat : unit(normals[y]![x]!);
         this.#vertex(points[y]![x]!, [normal[0] * flip, normal[1] * flip, normal[2] * flip], colors[y]![x]!, finish, heights[y]![x]!);
@@ -91,7 +98,22 @@ export class Builder {
 
   #vertex(p: Vec, n: Vec, c: Vec, { kind = 0, gloss = 0, glow = 0, sway = 0 }: Finish, height: number): void {
     const shade = kind >= KIND.tile ? 1 : lerp(0.55, 1, smooth(-0.05, 0.5, p[1] - this.#floor));
-    this.data.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0] * shade, c[1] * shade, c[2] * shade, gloss, glow, kind, sway * Math.max(0, height));
+    if (this.#size === this.#data.length) {
+      const data = new Float32Array(this.#size * 2);
+      data.set(this.#data);
+      this.#data = data;
+    }
+    const [data, at] = [this.#data, this.#size];
+    for (let k = 0; k < 3; k++) {
+      data[at + k] = p[k]!;
+      data[at + 3 + k] = n[k]!;
+      data[at + 6 + k] = c[k]! * shade;
+    }
+    data[at + 9] = gloss;
+    data[at + 10] = glow;
+    data[at + 11] = kind;
+    data[at + 12] = sway * Math.max(0, height);
+    this.#size += STRIDE;
   }
 
   /** Torno: gira un perfil [radio, altura]. */
@@ -202,6 +224,6 @@ export class Builder {
   }
 
   mesh(): Float32Array {
-    return new Float32Array(this.data);
+    return this.#data.slice(0, this.#size);
   }
 }

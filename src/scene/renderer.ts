@@ -9,7 +9,8 @@ import {
 } from './shaders.ts';
 
 interface Mesh { readonly vao: WebGLVertexArrayObject; readonly count: number; readonly indexed: boolean; readonly free: () => void }
-interface Program { readonly id: WebGLProgram; readonly at: (name: string) => WebGLUniformLocation | null }
+interface Program { readonly id: WebGLProgram; /** Lanza un error si no se ha podido compilar. */ readonly check: () => void; readonly at: (name: string) => WebGLUniformLocation | null }
+interface Placed { readonly mesh: Mesh; readonly model: Mat }
 interface Target { readonly fbo: WebGLFramebuffer; readonly texture: WebGLTexture; readonly width: number; readonly height: number }
 
 export interface Speck {
@@ -55,7 +56,7 @@ export class Renderer {
   readonly #board: Mesh;
   readonly #chunk: Mesh;
   readonly #solids = new Map<string, Mesh>();
-  readonly #points = new Map<string, Float32Array>();
+  readonly #shapes = new Map<string, { readonly points: Float32Array; readonly index: Uint16Array }>();
   readonly #shadowBase: Target;
   readonly #shadowLive: Target;
   readonly #marksTexture: WebGLTexture;
@@ -65,7 +66,7 @@ export class Renderer {
   #samples: { fbo: WebGLFramebuffer; buffers: WebGLRenderbuffer[] } | null = null;
   #scene: Target | null = null;
   #glow: [Target, Target] | null = null;
-  #before: { texture: WebGLTexture } | null = null;
+  #before: WebGLTexture | null = null;
   #arena: Arena = ARENAS.patio;
   #built: BuiltArena | null = null;
   #scenery: Mesh | null = null;
@@ -74,6 +75,8 @@ export class Renderer {
   #motes: Speck[] = [];
   #sunView: Mat = pose({});
   #shadowFresh = false;
+  /** Lo que se movía al calcular las últimas sombras: mientras no cambie, siguen valiendo. */
+  #shadowed: readonly Placed[] = [];
   #drawn: [readonly Solid[], readonly Solid[]] = [[], []];
   #wipe = 1;
   #time = 20;
@@ -132,6 +135,8 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
+    // Preguntar por un programa obliga a esperarlo: se hace al final para que se compilen todos a la vez.
+    for (const program of [this.#world, this.#liquid, this.#shadowing, this.#particles, this.#blur, this.#final]) program.check();
   }
 
   // Preparación
@@ -139,18 +144,21 @@ export class Renderer {
   #program(vertex: string, fragment: string): Program {
     const gl = this.#gl;
     const id = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shaders = ([[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const).map(([type, text]) => {
       const shader = gl.createShader(type)!;
       gl.shaderSource(shader, text);
       gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) ?? 'Shader');
       gl.attachShader(id, shader);
-    }
+      return shader;
+    });
     gl.linkProgram(id);
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(id) ?? 'Programa');
     const known = new Map<string, WebGLUniformLocation | null>();
     return {
       id,
+      check: () => {
+        if (gl.getProgramParameter(id, gl.LINK_STATUS)) return;
+        throw new Error([...shaders.map((shader) => gl.getShaderInfoLog(shader)), gl.getProgramInfoLog(id)].filter(Boolean).join('\n') || 'Programa');
+      },
       at: (name) => {
         if (!known.has(name)) known.set(name, gl.getUniformLocation(id, name));
         return known.get(name)!;
@@ -192,10 +200,11 @@ export class Renderer {
       const mesh = this.#mesh(points);
       gl.bindVertexArray(mesh.vao);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(file.slice(at, at + indices * 2)), gl.STATIC_DRAW);
+      const index = new Uint16Array(file.slice(at, at + indices * 2));
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
       at += indices * 2;
       this.#solids.set(name, { ...mesh, count: indices, indexed: true });
-      this.#points.set(name, points);
+      this.#shapes.set(name, { points, index });
     }
   }
 
@@ -291,14 +300,14 @@ export class Renderer {
   /** Guarda la imagen actual para que el escenario nuevo se abra paso desde el centro. */
   #keepPicture(): void {
     const gl = this.#gl;
-    if (this.#before) gl.deleteTexture(this.#before.texture);
     const texture = this.#texture(this.canvas.width, this.canvas.height, null, gl.LINEAR);
     this.draw(0, ...this.#drawn, true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     // El lienzo no tiene transparencia: copiarlo a una textura con alfa da error.
     gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGB8, 0, 0, this.canvas.width, this.canvas.height, 0);
-    this.#before = { texture };
+    gl.deleteTexture(this.#before);
+    this.#before = texture;
     this.#wipe = 0;
   }
 
@@ -308,10 +317,31 @@ export class Renderer {
 
   /** Puntos de la superficie de una figura, para deshacerla en partículas. */
   surface(kind: string, count: number): { readonly at: Vec; readonly brass: boolean }[] {
-    const points = this.#points.get(kind)!;
+    const { points, index } = this.#shapes.get(kind)!;
+    const corner = (i: number): Vec => {
+      const v = index[i]! * STRIDE;
+      return [points[v]!, points[v + 1]!, points[v + 2]!];
+    };
+    // Los triángulos son desiguales: se eligen según su superficie para que los puntos queden repartidos.
+    const areas = new Float32Array(index.length / 3);
+    let total = 0;
+    for (let i = 0; i < areas.length; i++) {
+      const a = corner(i * 3);
+      areas[i] = total += Math.hypot(...cross(add(corner(i * 3 + 1), a, -1), add(corner(i * 3 + 2), a, -1)));
+    }
     return Array.from({ length: count }, () => {
-      const i = Math.floor(Math.random() * (points.length / STRIDE)) * STRIDE;
-      return { at: [points[i]!, points[i + 1]!, points[i + 2]!], brass: points[i + 6]! > 0 };
+      const goal = Math.random() * total;
+      let [low, high] = [0, areas.length - 1];
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (areas[middle]! < goal) low = middle + 1;
+        else high = middle;
+      }
+      const i = low * 3;
+      const [u, v] = [Math.random(), Math.random()];
+      const [s, t] = u + v > 1 ? [1 - u, 1 - v] : [u, v];
+      const a = corner(i);
+      return { at: add(add(a, add(corner(i + 1), a, -1), s), add(corner(i + 2), a, -1), t), brass: points[index[i]! * STRIDE + 6]! > 0 };
     });
   }
 
@@ -394,55 +424,57 @@ export class Renderer {
     this.#time += step;
     this.shake *= Math.exp(-step * 9);
     if (this.#wipe < 1) this.#wipe = Math.min(1, this.#wipe + step / 1.15);
+    else if (this.#before) {
+      gl.deleteTexture(this.#before);
+      this.#before = null;
+    }
     this.#resize();
     this.#aim();
     const light = this.hour === 'propia' ? this.#arena.light : HOURS[this.hour].light;
-    const drawAll = (program: Program, live: boolean, scenery: boolean): void => {
-      gl.uniformMatrix4fv(program.at('uModel'), false, pose({}));
-      if (scenery) this.#paint(this.#scenery!);
-      if (!live) return;
-      this.#built!.movers.forEach(({ motion }, i) => {
-        gl.uniformMatrix4fv(program.at('uModel'), false, pose(motion(this.#time)));
-        this.#paint(this.#movers[i]!);
-      });
+    const fixed = pose({});
+    const movers = this.#built.movers.map(({ motion }, i): Placed => ({ mesh: this.#movers[i]!, model: pose(motion(this.#time)) }));
+    const figures = solids.map(({ kind, place }): Placed => ({ mesh: this.#solids.get(kind)!, model: this.#stand(place) }));
+    const bits = chunks.map(({ place }): Placed => ({ mesh: this.#chunk, model: pose(place) }));
+    const drawPlaced = (program: Program, { mesh, model }: Placed): void => {
+      gl.uniformMatrix4fv(program.at('uModel'), false, model);
+      this.#paint(mesh);
     };
-    const drawSolids = (program: Program, shaded: boolean): void => {
+    const drawSolids = (): void => {
+      const { at } = this.#world;
       const set = FIGURES[this.figures];
-      for (const [list, chunk] of [[solids, true], [chunks, false]] as const) for (const { kind, color, place, hint, flash } of list) {
-        if (shaded) {
-          const look = set[color];
-          gl.uniform3fv(program.at('uFig'), look.color);
-          gl.uniform3fv(program.at('uFigGrain'), look.grain);
-          gl.uniform3fv(program.at('uFigGlow'), look.glow);
-          gl.uniform2f(program.at('uFigKind'), look.kind, look.gloss);
-          gl.uniform3fv(program.at('uMetal'), set.metal);
-          gl.uniform3fv(program.at('uHint'), hint ?? [0, 0, 0]);
-          gl.uniform1f(program.at('uFlash'), flash ?? 0);
-        }
-        gl.uniformMatrix4fv(program.at('uModel'), false, chunk ? this.#stand(place) : pose(place));
-        this.#paint(chunk ? this.#solids.get(kind)! : this.#chunk);
-      }
-      if (shaded) gl.uniform1f(program.at('uFlash'), 0);
+      gl.uniform3fv(at('uMetal'), set.metal);
+      for (const [list, placed] of [[solids, figures], [chunks, bits]] as const) list.forEach(({ color, hint, flash }, i) => {
+        const look = set[color];
+        gl.uniform3fv(at('uFig'), look.color);
+        gl.uniform3fv(at('uFigGrain'), look.grain);
+        gl.uniform3fv(at('uFigGlow'), look.glow);
+        gl.uniform2f(at('uFigKind'), look.kind, look.gloss);
+        gl.uniform3fv(at('uHint'), hint ?? [0, 0, 0]);
+        gl.uniform1f(at('uFlash'), flash ?? 0);
+        drawPlaced(this.#world, placed[i]!);
+      });
+      gl.uniform1f(at('uFlash'), 0);
     };
 
     /** Un casco algo más grande del que solo se ve la cara de atrás: asoma como un contorno. */
     const drawInk = (): void => {
-      const at = (name: string): WebGLUniformLocation | null => this.#world.at(name);
+      const { at } = this.#world;
       const pixel = (2 * FOV * Math.hypot(...this.#eye)) / Math.max(1, this.canvas.clientHeight);
       gl.uniform1f(at('uGrow'), clamp(pixel * 1.5, 0.008, 0.032));
-      gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT);
-      for (const { kind, color, place, hint } of solids) {
+      solids.forEach(({ color, hint }, i) => {
         gl.uniform4f(at('uInk'), ...(hint ?? INK[color]), 1);
-        gl.uniformMatrix4fv(at('uModel'), false, this.#stand(place));
-        this.#paint(this.#solids.get(kind)!);
-      }
-      gl.disable(gl.CULL_FACE);
+        drawPlaced(this.#world, figures[i]!);
+      });
+      gl.cullFace(gl.BACK);
       gl.uniform1f(at('uGrow'), 0);
       gl.uniform4f(at('uInk'), 0, 0, 0, 0);
     };
 
-    // Sombras: las del escenario se guardan y solo se repiten las de lo que se mueve.
+    // Sombras: las del escenario se guardan. Las de lo que se mueve se repiten solo si algo ha cambiado de sitio.
+    const moving = [...movers, ...figures, ...bits];
+    const settled = this.#shadowFresh && moving.length === this.#shadowed.length
+      && moving.every(({ mesh, model }, i) => mesh === this.#shadowed[i]!.mesh && model.every((value, k) => value === this.#shadowed[i]!.model[k]));
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.useProgram(this.#shadowing.id);
@@ -454,17 +486,17 @@ export class Renderer {
       gl.uniformMatrix4fv(this.#shadowing.at('uView'), false, this.#sunView);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowBase.fbo);
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      drawAll(this.#shadowing, false, true);
-      this.#paint(this.#board);
+      for (const mesh of [this.#scenery, this.#board]) drawPlaced(this.#shadowing, { mesh, model: fixed });
       this.#shadowFresh = true;
     }
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#shadowBase.fbo);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#shadowLive.fbo);
-    gl.blitFramebuffer(0, 0, SHADOW, SHADOW, 0, 0, SHADOW, SHADOW, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowLive.fbo);
-    gl.uniformMatrix4fv(this.#shadowing.at('uView'), false, this.#sunView);
-    drawAll(this.#shadowing, true, false);
-    drawSolids(this.#shadowing, false);
+    if (!settled) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.#shadowBase.fbo);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.#shadowLive.fbo);
+      gl.blitFramebuffer(0, 0, SHADOW, SHADOW, 0, 0, SHADOW, SHADOW, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.#shadowLive.fbo);
+      for (const one of moving) drawPlaced(this.#shadowing, one);
+      this.#shadowed = moving;
+    }
 
     // Escena
     const { width, height } = this.#scene!;
@@ -489,11 +521,13 @@ export class Renderer {
     gl.uniform1f(this.#world.at('uTurned'), Math.cos(this.yaw) < 0 ? 1 : 0);
     gl.uniform3f(this.#world.at('uHint'), 0, 0, 0);
     gl.uniform1f(this.#world.at('uFlash'), 0);
-    drawAll(this.#world, true, true);
-    gl.uniformMatrix4fv(this.#world.at('uModel'), false, pose({}));
-    this.#paint(this.#board);
-    drawSolids(this.#world, true);
+    // De delante hacia atrás: lo que queda tapado se descarta antes de calcular su luz, que es lo caro.
+    gl.enable(gl.CULL_FACE);
+    drawSolids();
     drawInk();
+    for (const one of movers) drawPlaced(this.#world, one);
+    for (const mesh of [this.#board, this.#scenery]) drawPlaced(this.#world, { mesh, model: fixed });
+    gl.disable(gl.CULL_FACE);
 
     if (this.#sea && this.#arena.liquid) {
       const { kind, shallow, deep, foam } = this.#arena.liquid;
@@ -534,7 +568,7 @@ export class Renderer {
     gl.useProgram(this.#final.id);
     this.#bind(this.#final, 'uImage', 0, this.#scene!.texture);
     this.#bind(this.#final, 'uBloom', 1, b.texture);
-    this.#bind(this.#final, 'uBefore', 2, this.#before?.texture ?? this.#glyphs);
+    this.#bind(this.#final, 'uBefore', 2, this.#before ?? this.#glyphs);
     gl.uniform1f(this.#final.at('uExposure'), light.exposure);
     gl.uniform1f(this.#final.at('uWipe'), this.#wipe);
     gl.uniform1f(this.#final.at('uAspect'), width / height);
