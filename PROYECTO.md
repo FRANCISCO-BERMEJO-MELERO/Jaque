@@ -98,12 +98,12 @@ Stockfish trae su propio limitador, pero su mínimo es de 1320 puntos Elo, demas
 | Nivel | Cómo juega | Contra el nivel anterior |
 | --- | --- | --- |
 | 1. Principiante | Se deja piezas a menudo | — |
-| 2. Aficionado | Se le escapan amenazas | 259 de 284 (91 %) |
-| 3. Club | Falla de vez en cuando | 118 de 146 (81 %) |
-| 4. Fuerte | Comete pocos errores | 63,5 de 69 (92 %) |
-| 5. Máximo | Casi imposible de ganar | 14 de 14 |
+| 2. Aficionado | Se le escapan amenazas | 75 de 83 (90 %) |
+| 3. Club | Falla de vez en cuando | 59 de 74 (80 %) |
+| 4. Fuerte | Comete pocos errores | 63 de 70 (90 %) |
+| 5. Máximo | Casi imposible de ganar | 44 de 44 |
 
-La última columna son los puntos conseguidos en partidas entre niveles. Los saltos aún son grandes, sobre todo hacia el 5, y no dicen cómo se sentirán contra una persona. Se ajustan en `LEVELS` jugando: el nivel adecuado es el que Fran gana más o menos la mitad de las veces.
+La última columna son los puntos conseguidos en partidas entre niveles. El 1 falla más o menos lo que Fran en sus primeras partidas, medido en solo 37 jugadas suyas. Los saltos aún son grandes, sobre todo hacia el 5, y no dicen cómo se sentirán contra una persona. Se ajustan en `LEVELS` jugando: el nivel adecuado es el que Fran gana más o menos la mitad de las veces.
 
 - Del nivel 2 en adelante, el rival no deja pasar un mate en una.
 - Los niveles no muestran puntuación Elo, porque no está medida.
