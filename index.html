@@ -40,7 +40,24 @@
     <div id="diagram" role="img"></div>
     <section id="menu">
       <div id="cover" aria-hidden="true"></div>
-      <h1>Jaque</h1>
+      <h1 aria-label="Jaque">
+        <svg viewBox="-12 -48 454 176" aria-hidden="true">
+          <defs>
+            <g id="letters">
+              <path d="M14 0H66V68C66 91 53 103 32 103 12 103 0 92 0 73V64H26V72C26 78 28 81 32 81 37 81 39 78 39 72V22H14Z" />
+              <path fill-rule="evenodd" d="M106 0H140L172 101H142L137 84H108L103 101H74ZM122 31 113 63H132Z" />
+              <path fill-rule="evenodd" d="M226 -2C257 -2 276 19 276 50 276 62 273 73 268 82L284 96 266 114 248 99C241 102 234 103 226 103 195 103 176 81 176 50 176 19 195 -2 226 -2ZM226 23C212 23 204 33 204 50 204 68 212 78 226 78 240 78 248 68 248 50 248 33 240 23 226 23Z" />
+              <path d="M288 0H317V63C317 74 321 79 329 79 337 79 341 74 341 63V0H370V64C370 90 355 103 329 103 303 103 288 90 288 64Z" />
+              <path d="M380 0H434V23H408V39H430V61H408V78H436V101H380Z" />
+            </g>
+            <path id="crown" d="M197 -12 189 -36 207 -27 226 -44 245 -27 263 -36 255 -12Z" />
+          </defs>
+          <g class="edge"><use href="#letters" y="11" /><use href="#letters" /><use href="#crown" /></g>
+          <use class="depth" href="#letters" y="10" /><use class="depth" href="#letters" y="5" />
+          <use class="face" href="#letters" />
+          <use class="crown" href="#crown" />
+        </svg>
+      </h1>
       <div id="panel">
         <h2 id="title" aria-live="polite"></h2>
         <div id="offer"></div>

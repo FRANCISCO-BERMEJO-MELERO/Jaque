@@ -164,6 +164,10 @@ Los nombres los escribe quien juega: al meterlos en el HTML hay que pasarlos por
 
 La opción «Seguir» no tiene ilustración: deja ver el tablero en 3D con la partida a medias. En las demás, y en las pantallas con diagrama (`#diagram`, que pinta `picture`), `stage.resting` detiene el dibujo del tablero: no gasta batería y no pasa el tiempo.
 
+En una ventana ancha y baja, como la de un portátil con la pantalla ampliada, el formulario de «Jugar» es lo que primero deja de caber, y las fichas lo tapan. Por eso se aprieta por debajo de 50rem y de 38rem de alto. Si le añades algo, mira que el botón se vea a 1366 × 650 y a 1100 × 500.
+
+El rótulo es un SVG dibujado en `index.html`, no texto con una fuente: así se ve igual en todos los dispositivos.
+
 Los dibujos de los botones son símbolos SVG al principio de `index.html`; se piden con `iconHtml`. Con un panel lateral abierto, el lienzo se encoge para que el tablero no quede tapado.
 
 ## Archivos generados

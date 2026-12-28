@@ -75,7 +75,13 @@ body:not([data-screen='menu']) #menu { display: none; }
 #cover img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 30%; animation: drift 24s ease-out both; transform-origin: 70% 35%; }
 @keyframes enter { from { clip-path: polygon(100% 0, 100% 0, 118% 100%, 100% 100%); } to { clip-path: polygon(-18% 0, 100% 0, 118% 100%, 0 100%); } }
 @keyframes drift { to { transform: scale(1.09); } }
-#menu h1 { flex: none; font-size: clamp(1.7rem, 4.6vh, 2.6rem); line-height: 1; letter-spacing: -0.02em; }
+/* El rótulo está dibujado, no escrito: así es igual en todos los dispositivos. La dama corona la Q. */
+#menu h1 { --logo: clamp(4.2rem, 12vh, 7.5rem); flex: none; align-self: flex-start; height: var(--logo); margin-left: -0.3rem; line-height: 0; }
+#menu h1 svg { height: 100%; aspect-ratio: 454 / 176; transform: rotate(-3deg); filter: drop-shadow(0 5px 7px rgb(0 0 0 / 45%)); }
+#menu h1 .edge { fill: var(--ink); stroke: var(--ink); stroke-width: 15; stroke-linejoin: round; }
+#menu h1 .depth { fill: var(--red); }
+#menu h1 .face { fill: #fffaf0; }
+#menu h1 .crown { fill: var(--marker); }
 #panel { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.8rem; width: min(27rem, 100%); padding: 1rem 0 clamp(0.8rem, 3vh, 2rem); }
 #title { font-size: clamp(3rem, 10.5vh, 6.2rem); line-height: 1; letter-spacing: -0.03em; white-space: nowrap; text-shadow: 0 2px 18px rgb(8 10 20 / 60%); }
 #offer:empty { display: none; }
@@ -121,12 +127,14 @@ body:not([data-screen='menu']) #menu { display: none; }
 .levels b { font-size: 0.875rem; font-weight: 600; }
 .levels label:hover { background: #fff6dd; }
 .levels label:has(:checked) { background: var(--ink); color: #fff; }
-.sides { grid-column: 1 !important; display: flex; gap: 0.3rem; }
+.sides { display: flex; gap: 0.3rem; }
 .sides label { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; padding: 0.5rem 0.4rem 0.4rem; border-bottom: 4px solid transparent; font-size: 0.95rem; font-weight: 600; }
 .sides label:hover { background: var(--shade); }
 .sides label:has(:checked) { border-color: var(--red); background: var(--shade); }
 #new .primary { padding: 0 1.7rem; min-height: 3.6rem; border: 0; font-size: 1.6rem; }
-#new .sides + .primary { grid-column: 2; }
+/* El botón comparte fila con el interruptor: debajo no cabría en un portátil. */
+#new .switch { grid-column: 1; }
+#new .switch + .primary { grid-column: 2; }
 .players { position: relative; display: grid; gap: 0.5rem; padding-right: 3.6rem; }
 .players label { display: flex; align-items: center; gap: 0.8rem; }
 .players input { width: 100%; height: 2.8rem; padding: 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: none; font: 700 1.3rem var(--serif); outline-offset: 0; }
@@ -462,11 +470,31 @@ body:not([data-screen='play']) #play { display: none; }
   #drawer h2 { font-size: 1.4rem; }
   #actions button { gap: 0.25rem; padding: 0; font-size: 0.8rem; white-space: nowrap; }
 }
+/* Portátiles y ventanas bajas: el formulario se aprieta para no quedar detrás de las fichas. */
+@media (max-height: 50rem) and (orientation: landscape) {
+  #menu { --ficha: clamp(5.5rem, 10.6vw, 9rem); padding-top: 0.9rem; }
+  #menu h1 { --logo: clamp(3.6rem, 11vh, 5.4rem); }
+  #panel { gap: 0.5rem; padding: 0.5rem 0 1.4rem; }
+  [data-pick='jugar'] #title { display: none; }
+  #new { gap: 0.6rem; padding-bottom: 0.9rem; }
+  .levels .figure { width: 3.4rem; }
+  .levels label { padding: 0.3rem 0.1rem 0.4rem; }
+  .sides label { flex-direction: row; gap: 0.5rem; }
+  .sides .square { --size: 2.3rem; }
+}
+/* Aún más bajas: el rótulo pasa a la esquina y deja su altura al formulario. */
+@media (max-height: 38rem) and (orientation: landscape) {
+  #menu { --ficha: 6.6rem; }
+  #menu h1 { position: absolute; right: 1.5rem; }
+  #new p { display: none; }
+  .modes label { padding: 0.3rem 0; }
+  #new .primary { min-height: 3rem; }
+}
 /* Móvil tumbado: falta altura. */
 @media (max-height: 30rem) and (orientation: landscape) {
   :root { --drawer: min(24rem, 52%); }
   #menu { --ficha: 6.4rem; padding: 0.6rem 1rem 0; }
-  #menu h1 { position: absolute; right: 1rem; }
+  #menu h1 { --logo: 3.4rem; right: 1rem; }
   #panel { gap: 0.3rem; width: min(24rem, 60%); padding: 0 0 0.5rem; }
   #title { font-size: 2.6rem; }
   [data-pick='jugar'] #title { display: none; }
