@@ -82,7 +82,7 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 **Coordenadas.** Cada casilla mide 1. El centro del tablero es el origen, `y` va hacia arriba y las blancas se sientan en la `z` positiva: a1 está en `x = -3,5`, `z = 3,5`.
 
-**Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y solo se repiten las de lo que se mueve. Después la escena, el líquido y las partículas. Al final, el resplandor y el ajuste de color.
+**Cada fotograma.** Primero las sombras: las del decorado se calculan una vez y las de lo que se mueve, solo si algo ha cambiado de sitio. Después la escena, el líquido y las partículas. Al final, el resplandor y el ajuste de color.
 
 **Que se reconozcan las figuras.** En la partida miden unos cincuenta píxeles, así que hay tres ayudas:
 
@@ -92,7 +92,14 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 **Dos relojes.** `#clock` mueve las figuras y lo frena la cámara lenta. `#real` mueve la cámara y no se frena. Tocar durante un plano acelera los dos.
 
-**Rendimiento.** Si los fotogramas tardan más de 30 ms de forma continuada, `quality` baja la resolución por pasos, hasta algo menos de la mitad. No vuelve a subir hasta recargar.
+**Rendimiento.** Lo caro es la luz de cada píxel, así que se evita calcular lo que no se va a ver:
+
+- La escena se dibuja de delante hacia atrás: figuras, tablero, decorado y, al final, el terreno.
+- No se dibujan las caras de atrás. `Builder.grid` orienta los cuerpos cerrados y duplica las caras de láminas y tubos abiertos, que se ven por los dos lados. `oneSided` lo evita en el terreno y el líquido.
+- Lo que la niebla tapa del todo no se ilumina.
+- `simplify`, en `tools/prepare.ts`, quita de las figuras los triángulos que no aportan forma. `BEND` dice cuánto.
+
+Si los fotogramas tardan más de 20 ms de forma continuada, `quality` baja la resolución por pasos, hasta algo menos de la mitad. Cuando va bien un rato, prueba a subirla; cada bajada dobla la espera. En pantallas de más de 110 Hz se dibuja uno de cada dos fotogramas.
 
 ## Partidas: `src/games/`
 
@@ -147,5 +154,5 @@ El 3D, la cámara y la interfaz no tienen pruebas en el repositorio: se comprueb
 
 - No se ha probado en un móvil real ni en Safari.
 - No se han jugado partidas enteras contra cada nivel en la interfaz.
-- En el ordenador de desarrollo se midieron unos 36 fotogramas por segundo a 1088 × 810, con la galería anterior a la aplicación.
+- En el ordenador de desarrollo, con la gráfica integrada a 1920 × 1080 y sin bajar la resolución, un fotograma cuesta entre 17 y 24 ms según el escenario. Con el ajuste automático se queda por encima de 60 por segundo.
 - En perspectiva, el rey y la dama aún tapan un poco a la figura de detrás.
