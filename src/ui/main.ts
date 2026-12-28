@@ -6,22 +6,25 @@ import { addMark, createGame, describeResult, openGame, resign, undoCount, updat
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { progressOf } from '../games/progress.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
-import { addLines, answerLine, dayOf, dueLines, lineKey, loadStudy, mergeStudy, passEnding, removeLine, saveStudy, toggleLearned } from '../games/study.ts';
+import { addLines, answerLine, dayOf, dueLines, lineKey, loadStudy, mergeStudy, passChallenge, passEnding, removeLine, saveStudy, toggleLearned } from '../games/study.ts';
 import type { Study } from '../games/study.ts';
 import { allToPgn, merge, readBackup, toBackup, toPgn } from '../games/transfer.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
 import type { Color, Move, PieceType, Square } from '../rules/index.ts';
 import type { Catalog } from '../openings/catalog.ts';
+import { CHALLENGES, PER_WORLD, WORLDS, currentOf, worldOf } from '../challenges/challenges.ts';
 import { ENDINGS } from '../endings/endings.ts';
 import { drillsOf } from '../review/drills.ts';
 import { Reviewer, worstMoves } from '../review/review.ts';
 import type { Mark, Verdict } from '../review/review.ts';
 import { Board, calm } from '../board/board.ts';
 import { symbols } from '../board/drawings.ts';
+import { ChallengeLesson } from './challenge.ts';
 import { EndingLesson } from './ending.ts';
 import { atIndex, bookHtml, browse, frameHtml, lineName, view, viewed } from './explorer.ts';
 import { DrillLesson } from './lessons.ts';
 import type { Lesson, Table } from './lessons.ts';
+import { mapHtml } from './map.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { PIECE_NAMES, figureHtml, iconHtml, pieceName, shadeHtml } from './pieces.ts';
 import { PracticeLesson } from './practice.ts';
@@ -626,6 +629,43 @@ function practiseEnding(id: string, start = 0): void {
   }));
 }
 
+// Retos
+
+/** `from` es el reto que se acaba de superar: el rey sale de ahí y sube hasta el siguiente. */
+function showMap(from?: number): void {
+  leave();
+  saved = null;
+  show('challenges');
+  drawer(mapHtml(study.challenges));
+  const map = body();
+  const last = map.querySelector<HTMLElement>(`[data-challenge="${from ?? currentOf(study.challenges)}"]`) ?? map.querySelector<HTMLElement>(`[data-challenge="${CHALLENGES.length - 1}"]`)!;
+  last.scrollIntoView({ block: 'center' });
+  const walker = map.querySelector<HTMLElement>('.walker');
+  const next = walker?.parentElement!.querySelector<HTMLElement>('.node');
+  if (from === undefined || !walker || !next || next === last || Number(next.dataset.challenge) !== from + 1 || calm()) return;
+  const [start, end] = [last.getBoundingClientRect(), next.getBoundingClientRect()];
+  const [x, y] = [start.left + start.width / 2 - end.left - end.width / 2, start.top - end.top];
+  walker.animate([
+    { transform: `translate(${x}px, ${y}px)` },
+    { transform: `translate(${x / 2}px, ${y / 2 - 50}px)`, easing: 'ease-in' },
+    { transform: 'none' },
+  ], { duration: 700, delay: 450, fill: 'backwards', easing: 'ease-out' });
+  next.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+function tryChallenge(index: number): void {
+  // Volver al mapa sin superarlo no mueve al rey.
+  let solved = false;
+  void teach(new ChallengeLesson(index, {
+    onSolved: (stars) => {
+      solved = !study.challenges[CHALLENGES[index]!.id];
+      learn(passChallenge(study, CHALLENGES[index]!.id, stars));
+    },
+    onNext: () => tryChallenge(index + 1),
+    onMap: () => showMap(solved ? index : undefined),
+  }));
+}
+
 // Progreso
 
 async function showProgress(): Promise<void> {
@@ -785,7 +825,7 @@ function announce(square: Square): void {
 
 // Pantallas
 
-type Screen = 'menu' | 'new' | 'games' | 'openings' | 'endings' | 'progress' | 'settings' | 'play';
+type Screen = 'menu' | 'new' | 'games' | 'challenges' | 'openings' | 'endings' | 'progress' | 'settings' | 'play';
 let screen: Screen = 'menu';
 /** La mitad abierta en el menú: jugar o aprender. */
 let half: 'white' | 'black' = 'white';
@@ -794,7 +834,7 @@ let pictured: string | undefined;
 
 /** El color de cada pantalla dice dónde se está: blanco, jugar; negro, aprender; rojo, lo propio. */
 const TONES: Readonly<Record<Screen, string>> = {
-  menu: 'menu', play: 'play', new: 'white', openings: 'black', endings: 'black', games: 'red', progress: 'red', settings: 'red',
+  menu: 'menu', play: 'play', new: 'white', challenges: 'black', openings: 'black', endings: 'black', games: 'red', progress: 'red', settings: 'red',
 };
 
 function show(next: Screen): void {
@@ -823,7 +863,7 @@ function show(next: Screen): void {
   });
 }
 
-const TITLES: Partial<Record<Screen, string>> = { games: 'Mis partidas', openings: 'Aperturas', endings: 'Finales', progress: 'Progreso', settings: 'Personalizar' };
+const TITLES: Partial<Record<Screen, string>> = { games: 'Mis partidas', challenges: 'Retos', openings: 'Aperturas', endings: 'Finales', progress: 'Progreso', settings: 'Personalizar' };
 
 /** Escribe la pantalla actual. Si solo cambia su contenido, la cabecera se queda quieta. */
 function drawer(body: string): void {
@@ -895,7 +935,9 @@ function renderMenu(): void {
   const due = dueLines(study, dayOf()).length;
   write(document.querySelector<HTMLElement>('#white nav')!, (open ? option('resume', open.mode === 'duo' ? `Seguir ${escape(open.names.w)} y ${escape(open.names.b)}` : `Seguir contra ${LEVELS[open.level!].name}`,
     `${whose}. ${plural(Math.ceil(open.moves.length / 2), 'jugada', 'jugadas')}, ${when(open.created).toLowerCase()}`) : '') + option('rival', 'Contra la máquina') + option('duo', 'Dos jugadores'));
-  write(document.querySelector<HTMLElement>('#black nav')!, option('drills', 'Ejercicios', pending > 0 ? 'Posiciones en las que fallaste' : '', pending)
+  const at = currentOf(study.challenges);
+  const stage = at === CHALLENGES.length ? 'Los has superado todos' : `Mundo ${worldOf(at) + 1}: ${WORLDS[worldOf(at)]!.name}, ${at % PER_WORLD === PER_WORLD - 1 ? 'reto final' : `reto ${at % PER_WORLD + 1}`}`;
+  write(document.querySelector<HTMLElement>('#black nav')!, option('challenges', 'Retos', stage) + option('drills', 'Ejercicios', pending > 0 ? 'Posiciones en las que fallaste' : '', pending)
     + option('openings', 'Aperturas', due > 0 ? 'Líneas que toca repasar hoy' : '', due) + option('endings', 'Finales'));
 }
 
@@ -1095,7 +1137,7 @@ function dress(): void {
 
 function listen(): void {
   const actions: Record<string, () => void> = {
-    rival: () => showNew('rival'), duo: () => showNew('duo'), games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), endings: showEndings, progress: () => void showProgress(),
+    rival: () => showNew('rival'), duo: () => showNew('duo'), games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), endings: showEndings, challenges: () => showMap(), progress: () => void showProgress(),
     recall: () => void recall(), learn: learnSheet, settings: showSettings, back,
     resume: () => void openSaved(lobby.open!.id),
     menu: home, restore,
@@ -1115,7 +1157,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-learned],[data-tick],[data-pitfall],[data-forget],[data-ending]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-learned],[data-tick],[data-pitfall],[data-forget],[data-ending],[data-challenge]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -1123,7 +1165,7 @@ function listen(): void {
       void seek(Math.round((event.clientX - left) / width * game.moves.length));
     }
     if (!target) return;
-    const { go, at, open, delete: gone, export: sent, half: side, set, act, practice, forget, ending } = target.dataset;
+    const { go, at, open, delete: gone, export: sent, half: side, set, act, practice, forget, ending, challenge } = target.dataset;
     if (screen === 'openings' && catalog) {
       const top = atIndex() ? body().scrollTop : null;
       if (browse(catalog, target.dataset)) {
@@ -1133,6 +1175,7 @@ function listen(): void {
     }
     if (practice) practiseLine(practice as Color);
     if (ending) practiseEnding(ending);
+    if (challenge) tryChallenge(Number(challenge));
     if (forget) {
       learn(removeLine(study, forget));
       renderBook();

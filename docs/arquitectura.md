@@ -9,6 +9,7 @@ TypeScript sin bibliotecas de interfaz. La única dependencia de ejecución es S
 | `src/rules/` | Reglas del ajedrez, FEN, SAN y PGN | De nada |
 | `src/engine/` | Stockfish, el rival y las pistas | De nada |
 | `src/review/` | Valora las jugadas y las explica | `rules` y `engine` |
+| `src/challenges/` | Los retos y sus mundos | `rules` |
 | `src/openings/` | El catálogo de aperturas y las fichas de estudio | `rules` |
 | `src/endings/` | Los finales que se practican | `rules` |
 | `src/games/` | Lo que se guarda, el repaso espaciado y las cuentas del progreso | `rules`, y los tipos `Level` de `engine` y `Mark` de `review` |
@@ -63,11 +64,11 @@ Cada nivel, en `LEVELS`, tiene tres ajustes:
 
 En las ocho primeras medias jugadas también el nivel máximo varía un poco, para no repetir siempre la misma partida.
 
-**Estudio.** `study.ts` guarda en `localStorage`, con la clave `jaque-estudio`, las líneas del repaso, los finales superados y lo marcado como aprendido, que se identifica por sus jugadas (`learnedKey`) para que no dependa de la traducción del nombre. Los días son textos como «2026-01-31», en la hora local, y se comparan como textos. `DELAYS` son los plazos.
+**Estudio.** `study.ts` guarda en `localStorage`, con la clave `jaque-estudio`, las líneas del repaso, los finales superados las estrellas de los retos y lo marcado como aprendido, que se identifica por sus jugadas (`learnedKey`) para que no dependa de la traducción del nombre. Los días son textos como «2026-01-31», en la hora local, y se comparan como textos. `DELAYS` son los plazos.
 
 **Progreso.** `progress.ts` cuenta resultados y errores a partir de las partidas. Solo entran las jugadas contra la máquina desde la posición inicial y, para los errores, las valoradas enteras con diez jugadas propias o más.
 
-**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Lo estudiado viaja en la misma copia y lo junta `mergeStudy`: de cada línea queda la repasada más recientemente, y lo aprendido en cualquiera de los dos cuenta como aprendido. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
+**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Lo estudiado viaja en la misma copia y lo junta `mergeStudy`: de cada línea queda la repasada más recientemente, y lo aprendido en cualquiera de los dos cuenta como aprendido. De cada reto queda la mejor nota. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
 
 ## Valoración: `src/review/`
 
@@ -89,6 +90,13 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 - **`sheets.ts`** son las fichas. Las líneas se escriben en la notación inglesa que da `Game.notation('en')`, porque el repaso compara los textos; `test/study.test.ts` lo comprueba. Antes de añadir una hay que valorarla con Stockfish: las líneas acaban igualadas, y los errores típicos, con al menos un peón de desventaja para quien se equivoca.
 
 `explorer.ts` pinta la pantalla: `view` es lo que se mira y `browse` lo cambia según el botón. `practice.ts` es la lección que repite una línea; con `review` se juega de memoria y anota el resultado.
+
+## Retos: `src/challenges/`
+
+- **`levels.ts`** son los 120 problemas, elegidos de la base de Lichess por `tools/challenges.ts` según el tema y la dificultad de cada mundo. La posición es la de antes de que mueva el rival.
+- **`challenges.ts`** tiene los mundos y las cuentas: cuál toca, cuáles están abiertos y cuántas estrellas se ganan.
+
+`ui/challenge.ts` es la lección. No usa Stockfish: compara con la solución, que en estos problemas es única, y acepta además cualquier mate. `ui/map.ts` pinta el camino. Las estrellas se guardan por el identificador de Lichess, así que cambiar los retos de sitio no las pierde, pero sustituir uno sí.
 
 ## Finales: `src/endings/`
 
@@ -176,6 +184,7 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 | `games.test.ts` | Guardar, reabrir y deshacer |
 | `review.test.ts` | Categorías, motivos y ejercicios |
 | `openings.test.ts` | Catálogo, búsqueda, traducción y práctica de una línea |
+| `challenges.test.ts` | Que los retos se puedan jugar y cumplan lo que dice su mundo, estrellas y orden |
 | `study.test.ts` | Plazos del repaso, fichas, finales y progreso |
 | `transfer.test.ts` | PGN y copias |
 | `layout.test.ts` | Qué figura va a cada casilla y qué se ha capturado |

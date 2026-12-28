@@ -261,6 +261,51 @@ body:not([data-screen='play']) #play { display: none; }
 /* Con la valoración a la vista, la figura cede su sitio. */
 .noted .plate > .shade { width: 3rem; height: 3rem; }
 
+/* Retos: un camino que se sube, con un color por mundo. */
+[data-tone][data-screen='challenges'] #page { right: 0; padding-right: 0; }
+[data-screen='challenges'] #board { display: none; }
+[data-screen='challenges'] #page header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; padding-right: var(--edge); }
+[data-screen='challenges'] #page h2 { margin: 0 0 0.5rem; font-size: clamp(2.6rem, 6vh, 4rem); }
+[data-screen='challenges'] .body { margin: 0 0 0 calc(-1 * var(--edge)); padding: 0; }
+.worlds { display: flex; flex-direction: column-reverse; }
+.world { --step: 6rem; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 2rem; padding: 0 var(--edge); overflow: clip visible; background: var(--bg); color: var(--fg); }
+/* En el reto final, el rey asoma por el mundo de arriba. */
+.world:has(.walker) { z-index: 1; }
+.world:nth-child(odd) { --bg: var(--paper); --fg: var(--ink); --rule: #c9c3b4; --soft: #57524a; }
+.world > .shade { position: absolute; left: -4rem; bottom: 0; width: 34rem; height: 34rem; opacity: 0.1; }
+.gate { position: sticky; top: 0; align-self: start; padding: 2rem 0; }
+.gate h3 { margin: 0.1em 0 0.25em; font-size: clamp(3rem, 7vw, 6.5rem); }
+.gate p { font-size: 1.25rem; }
+.gate p:first-child, .gate .won { color: var(--soft); font-weight: 600; }
+.gate .won { margin-top: 0.8rem; }
+.world ol { position: relative; width: 100%; max-width: 44rem; height: calc(var(--steps) * var(--step)); margin: 0 auto; padding: 0; list-style: none; }
+.world ol > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.world polyline { fill: none; stroke: var(--rule); stroke-width: 10px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.world .walked { stroke: var(--fg); }
+.world li { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * var(--step)); width: 0; height: 0; }
+.node { position: absolute; left: -1.75rem; top: -1.75rem; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; background: var(--bg); color: var(--fg); box-shadow: inset 0 0 0 3px var(--fg); font-weight: 900; font-size: 1.6rem; letter-spacing: -0.045em; transition: transform 160ms cubic-bezier(.2, .8, .2, 1); }
+.node.boss { left: -2.6rem; top: -2.6rem; width: 5.2rem; height: 5.2rem; }
+.node .shade { width: 80%; height: 80%; }
+.node:disabled { opacity: 1; color: var(--soft); box-shadow: inset 0 0 0 3px var(--rule); }
+.node.done { background: var(--fg); color: var(--bg); }
+.node[aria-current] { background: var(--red); color: #fff; box-shadow: none; animation: beat 1.6s ease-in-out infinite; }
+@keyframes beat { 50% { transform: scale(1.1); } }
+.node:active:not(:disabled) { transform: scale(0.92); }
+@media (hover: hover) { .node:hover:not(:disabled) { transform: scale(1.12); } }
+.world li:has(.walker) { z-index: 1; }
+.walker { position: absolute; left: -1.7rem; top: -4.75rem; width: 3.4rem; height: 3.4rem; pointer-events: none; }
+.boss + .walker { top: -5.6rem; }
+.stars { display: inline-flex; gap: 0.15rem; }
+.stars i { width: 1em; height: 1em; background: var(--rule); clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 92%, 50% 71%, 21% 92%, 31% 57%, 2% 35%, 38% 35%); }
+.stars .on { background: var(--fg); }
+.world .stars { position: absolute; top: 2rem; left: 0; padding: 0.15rem 0.2rem; background: var(--bg); transform: translateX(-50%); }
+.world .boss + .stars { top: 2.8rem; }
+#verdict .stars { font-size: 2.6rem; }
+#verdict .stars .on { background: var(--yellow); animation: star 420ms cubic-bezier(.2, 1.6, .4, 1) backwards; }
+#verdict .stars i:nth-child(2) { animation-delay: 160ms; }
+#verdict .stars i:nth-child(3) { animation-delay: 320ms; }
+@keyframes star { from { transform: scale(0) rotate(-90deg); } }
+
 /* Aperturas */
 #search { width: 100%; height: 3rem; padding: 0 0.9rem; border: 0; border-radius: 0; background: var(--fg); color: var(--bg); }
 #search::placeholder { color: inherit; opacity: 0.65; }
@@ -462,7 +507,7 @@ body:not([data-screen='play']) #play { display: none; }
   [data-half='white'] #black .giant { transform: translateY(calc(100dvh - var(--foot) - var(--cut) - var(--size) * 0.72)) scale(0.8); }
   [data-tone='white'] #black .giant { transform: translateY(0.6rem) scale(0.4); right: -3vw; }
   .inside { top: 1.3rem; left: 1.25rem; }
-  .inside h2 { --big: min(24vw, 13vh); }
+  .inside h2 { --big: min(22.5vw, 13vh); }
   .inside nav { gap: 0.35rem; margin-top: 0.8rem; }
   .inside nav button { font-size: 1.25rem; }
   .tag { bottom: auto; right: 0; width: auto; height: var(--strip); padding: 0 1rem; writing-mode: horizontal-tb; font-size: 3rem; line-height: var(--strip); }
@@ -475,6 +520,11 @@ body:not([data-screen='play']) #play { display: none; }
   #board { top: var(--head); right: calc((100vw - var(--board)) / 2); }
   :is([data-screen='openings'], [data-screen='settings']) #page header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; height: calc(var(--head) - 0.4rem); margin-bottom: calc(var(--board) + 0.9rem); }
   :is([data-screen='openings'], [data-screen='settings']) #page h2 { margin: 0; font-size: min(11.5vw, 3.4rem); }
+  /* El cartel de cada mundo va al pie de su camino, que es por donde se entra. */
+  .world { --step: 5.5rem; display: flex; flex-direction: column-reverse; gap: 0; }
+  .world > .shade { left: auto; right: -5rem; width: 22rem; height: 22rem; }
+  .gate { position: static; align-self: stretch; padding: 1.2rem 0 1.6rem; }
+  .gate h3 { font-size: 3.6rem; }
   /* La lista necesita todo el alto. */
   :is([data-screen='games'], [data-screen='endings'], [data-screen='progress']) #board { display: none; }
   #red nav button { white-space: nowrap; }

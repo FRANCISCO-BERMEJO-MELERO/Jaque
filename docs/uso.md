@@ -7,7 +7,7 @@ El menú tiene dos mitades y una franja. El color dice dónde estás en toda la 
 | Color | Qué hay |
 | --- | --- |
 | Blanco | **Jugar:** seguir la última partida, contra la máquina o dos jugadores |
-| Negro | **Aprender:** ejercicios, aperturas y finales, con los que tienes pendientes hoy |
+| Negro | **Aprender:** retos, ejercicios, aperturas y finales, con lo que tienes pendiente hoy |
 | Rojo | **Lo tuyo:** mis partidas, progreso y personalizar |
 
 Con el ratón, señala una mitad para abrirla; con el dedo, tócala. Dentro de una sección, la otra mitad se queda en una franja: tócala para cambiar de lado.
@@ -67,6 +67,23 @@ Salen de tus propios errores contra la máquina, en las partidas ya valoradas. E
 
 Se te pone delante la posición en la que fallaste para que busques algo mejor. Vale cualquier jugada buena, no solo la mejor. **Pista** señala la figura, y **Ver la solución** la juega, pero entonces el ejercicio sigue pendiente.
 
+## Retos
+
+Un camino de 120 retos en seis mundos, del más fácil al más difícil:
+
+| Mundo | Dificultad | Qué hay que encontrar |
+| --- | --- | --- |
+| 1. Peón | Muy fácil | Mate en una |
+| 2. Caballo | Fácil | Ataques dobles |
+| 3. Alfil | Medio | Clavadas y enfiladas |
+| 4. Torre | Difícil | Mate en dos |
+| 5. Dama | Muy difícil | Sacrificios y ataques a la descubierta |
+| 6. Rey | Experto | Mate en tres |
+
+Cada reto abre el siguiente, y el último de cada mundo es el más difícil. Tu rey marca por dónde vas. El rival hace una jugada y te toca encontrar la respuesta; si hacen falta varias, contesta entre medias.
+
+Se ganan hasta tres estrellas. Cada fallo o pista quita una, pero al superarlo siempre queda al menos una. **Ver la solución** no lo supera: después hay que hacerlo, y vale una estrella. Los superados se pueden repetir para mejorar la nota, y se conserva la mejor.
+
 ## Aperturas
 
 Al entrar ves las 125 aperturas del catálogo, de la más a la menos estudiada, con el número de líneas de cada una. Se filtran por la primera jugada, y **Con ficha** deja solo las que tienen explicación.
@@ -101,7 +118,7 @@ Son cinco: mate con dos torres, con dama y con torre, coronar un peón y aguanta
 
 - **Resultados por nivel**, en partidas contra la máquina empezadas desde el principio.
 - **Errores por partida**, en las 20 últimas ya valoradas de al menos diez jugadas tuyas. Señala una columna para ver cuál es y tócala para abrirla.
-- **Práctica:** ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas.
+- **Práctica:** retos superados, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas.
 
 ## Mis partidas
 
@@ -122,7 +139,7 @@ Las partidas están en el navegador de cada dispositivo. Para juntar las del mó
 1. En uno, pulsa **Guardar copia** y pasa el archivo al otro.
 2. En el otro, pulsa **Importar copia** y elige el archivo.
 
-Se juntan las dos listas, con sus valoraciones, ejercicios, finales, repaso de aperturas y lo que has marcado como aprendido. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
+Se juntan las dos listas, con sus valoraciones, ejercicios, retos, finales, repaso de aperturas y lo que has marcado como aprendido. Repetirlo no duplica nada. Para que los dos queden iguales, hazlo también en el otro sentido.
 
 **Exportar en PGN** guarda todas las partidas en el formato de Lichess y Chess.com; el icono de descarga de cada una, solo esa.
 
