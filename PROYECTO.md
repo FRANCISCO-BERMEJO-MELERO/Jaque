@@ -252,7 +252,14 @@ Cada partida guardada indica qué apertura se jugó y en qué jugada se salió d
 
 Sustituirá a Stockfish en todo: rival, pistas y repaso. Al terminar, Stockfish se retira del proyecto. Para que el cambio sea sencillo, el resto del código no debe depender de detalles de Stockfish: todo lo suyo se queda en `src/engine/`.
 
-El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor propio cumpla el criterio de la sección 6. Un prototipo en JavaScript recorrió unos 2 millones de posiciones por segundo en un servidor. En la prueba de la sección 6 detectó 16 de 35 errores graves: lo que hay que mejorar es cómo valora la posición, sobre todo la seguridad del rey.
+El repaso es lo más exigente, así que Stockfish no se quita hasta que el motor propio cumpla el criterio de la sección 6.
+
+Hay una primera versión en la rama `feat/motor-propio`, sin conectar a la aplicación. Entiende las mismas órdenes que Stockfish, así que cambiar uno por otro es cambiar el worker. Aún no cumple, medido en 560 jugadas de partidas entre niveles con Stockfish completo como árbitro:
+
+- Señala como graves 5 de 388 jugadas buenas (1,3 %), y el límite es menos del 1 %.
+- De 33 errores graves ve 10 como graves y 11 como errores. En las 280 primeras jugadas, con 22 graves, vio 5 y Stockfish ligero, 14.
+- Con el doble de tiempo mejora, pero no alcanza a Stockfish ligero: lo que hay que mejorar es cómo valora la posición, sobre todo la seguridad del rey.
+- Para jugar sí tiene nivel: ganó las ocho partidas de prueba contra los niveles 3 y 4.
 
 ## 10. Preguntas abiertas
 
