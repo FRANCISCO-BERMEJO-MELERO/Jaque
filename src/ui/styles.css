@@ -178,7 +178,7 @@ body:not([data-tone='menu']) .inside { opacity: 0; visibility: hidden; }
 .cells i[data-rank]::before { content: attr(data-rank); left: 6%; top: 6%; }
 .cells i[data-file]::after { content: attr(data-file); right: 6%; bottom: 6%; }
 /* Las señales son sombras interiores y fondos: no mueven nada. */
-.cells i.last { background: color-mix(in srgb, var(--yellow) 72%, #fbf8f0); }
+.cells i.last { background: #edd584; }
 .cells i.check { background: var(--red); animation: check 460ms ease; }
 @keyframes check { 30% { box-shadow: 0 0 0 0.7rem var(--red); z-index: 1; } }
 .cells i.chosen { box-shadow: inset 0 0 0 clamp(3px, 0.7vmin, 5px) var(--ink); }
