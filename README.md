@@ -1,12 +1,12 @@
 # Jaque
 
-Ajedrez en escenarios 3D, para dos en el mismo dispositivo o contra la máquina. Las partidas se guardan solas y se pueden retomar o repetir. Funciona en el navegador, sin servidor, sin cuentas y sin conexión.
+Ajedrez para dos en el mismo dispositivo o contra la máquina. Las partidas se guardan solas y se pueden retomar o repetir. Funciona en el navegador, sin servidor, sin cuentas y sin conexión.
 
-![Una partida entre dos en las ruinas de la selva](docs/capturas/partida.jpg)
+![Una partida contra la máquina](docs/capturas/partida.jpg)
 
 ## Arrancar
 
-Requiere Node 22.18 o posterior y un navegador con WebGL 2. La primera instalación descarga unos 200 MB, casi todo Stockfish.
+Requiere Node 22.18 o posterior. La primera instalación descarga unos 200 MB, casi todo Stockfish.
 
 ```sh
 npm install
@@ -24,9 +24,8 @@ Para abrirla en el móvil, con los dos aparatos en la misma wifi: `npm run dev -
 
 ## Documentación
 
-- [Cómo se usa](docs/uso.md): modos de juego, controles, cámara y personalización.
+- [Cómo se usa](docs/uso.md): modos de juego, controles y personalización.
 - [Cómo está hecho](docs/arquitectura.md): módulos, recorrido de una jugada, guardado y problemas conocidos.
-- [Cómo ampliar los escenarios](docs/escenarios.md): añadir escenarios, losetas, figuras, luces y efectos.
 - [El proyecto](PROYECTO.md): decisiones, diseño y lo que falta por hacer.
 - [Normas de trabajo](CLAUDE.md): código, pruebas, commits y ramas.
 

@@ -1,12 +1,12 @@
 {
   "name": "Jaque",
   "short_name": "Jaque",
-  "description": "Ajedrez en escenarios 3D, para dos o contra la máquina",
+  "description": "Ajedrez para dos o contra la máquina, para aprender de tus errores",
   "lang": "es",
   "start_url": "./",
   "display": "fullscreen",
-  "background_color": "#0f1322",
-  "theme_color": "#0f1322",
+  "background_color": "#f4f0e6",
+  "theme_color": "#1b1b1b",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

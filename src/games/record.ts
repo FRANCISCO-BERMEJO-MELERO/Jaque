@@ -82,5 +82,8 @@ const REASONS: Readonly<Record<Result['reason'], string>> = {
   'fifty-moves': 'por 50 jugadas sin capturas ni avances de peón',
 };
 
+/** «Tú», «Blancas» y «Negras» son los nombres que pone la aplicación, y con ellos cambia el verbo. */
+const WINS: Readonly<Record<string, string>> = { 'Tú': 'Has ganado', 'Blancas': 'Ganan las blancas', 'Negras': 'Ganan las negras' };
+
 export const describeResult = ({ winner, reason }: Result, names: SavedGame['names']): { title: string; detail: string } =>
-  ({ title: winner ? `Gana ${names[winner]}` : 'Tablas', detail: REASONS[reason] });
+  ({ title: winner ? WINS[names[winner]] ?? `Gana ${names[winner]}` : 'Tablas', detail: REASONS[reason] });
