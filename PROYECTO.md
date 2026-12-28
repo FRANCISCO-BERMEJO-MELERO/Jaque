@@ -16,6 +16,7 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 - Todo es en 2D, con el estilo «Dos mitades» (sección 5). La versión en 3D se retiró porque añadía complejidad sin aportar, pero se conserva en la etiqueta de git `con-3d` por si se quiere rescatar.
 - En «Personalizar» se eligen los colores del tablero y las animaciones.
 - Quiere una sección con todas las aperturas, para verlas, estudiarlas y practicarlas.
+- Quiere retos por niveles de dificultad en un mapa por el que se avanza, como en Candy Crush.
 - Quiere una sección con todas sus partidas, para repetirlas jugada a jugada.
 
 ## 2. Funcionalidades por bloques
@@ -35,6 +36,7 @@ Cada bloque se termina, se prueba y se usa antes de empezar el siguiente.
 
 - Repaso de la partida: los dos o tres errores que más costaron, explicados.
 - Ejercicios creados a partir de los propios fallos.
+- Retos por mundos (sección 6).
 - Aperturas: ver, estudiar y practicar.
 
 ### Bloque 3: completar
@@ -63,7 +65,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-Del bloque 2 están hechos la valoración de las jugadas y los ejercicios (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
+Del bloque 2 están hechos la valoración de las jugadas, los ejercicios y los retos (sección 6). También las aperturas (sección 7), con sus fichas y su repaso. El bloque 3 está construido entero (sección 8). Los dos están por usar y ajustar.
 
 ## 4. Decisiones técnicas
 
@@ -179,6 +181,16 @@ En 439 jugadas de partidas entre niveles, con Stockfish completo como árbitro, 
 
 **Se da por terminado cuando** se señalan como graves menos del 1 % de las jugadas buenas, y cada explicación es cierta en una colección de posiciones revisadas a mano.
 
+### Retos
+
+Seis mundos de veinte retos, cada uno con el nombre de una figura, su tema y su dificultad: mate en una, ataque doble, clavadas y enfiladas, mate en dos, sacrificios y descubiertas, y mate en tres.
+
+- Las posiciones salen de la [base de problemas de Lichess](https://database.lichess.org/#puzzles), de dominio público (CC0), que mide la dificultad con millones de intentos. Van de unos 500 puntos a unos 2360, y el último de cada mundo salta por encima del resto.
+- Se avanza de uno en uno por un camino que se sube, y los mundos alternan papel y tinta. No hay vidas ni esperas.
+- Hasta tres estrellas: cada fallo o pista quita una, y la solución obliga a repetirlo.
+
+Falta comprobar jugando si la dificultad sube al ritmo adecuado para Fran.
+
 ## 7. Bloque 2: aperturas
 
 ### El catálogo
@@ -218,9 +230,9 @@ Cada partida guardada indica qué apertura se jugó y en qué jugada se salió d
 ## 8. Bloque 3
 
 - **Finales básicos:** mate con dos torres, con dama y con torre, coronar un peón y aguantar tablas contra un peón, con tres posiciones cada uno. La máquina juega la mejor defensa y se avisa en cuanto se escapa el resultado. Superarlo con pistas no cuenta.
-- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas. Solo cuentan las partidas contra la máquina desde la posición inicial.
+- **Progreso:** resultados por nivel, errores por partida a lo largo del tiempo, retos superados, ejercicios resueltos, finales superados, líneas en repaso y aperturas aprendidas. Solo cuentan las partidas contra la máquina desde la posición inicial.
 - **Exportar:** una partida o todas en PGN, el formato de Lichess y Chess.com.
-- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los finales, el repaso de aperturas y las aprendidas.
+- **Copia entre dispositivos:** se exporta un archivo en uno, se importa en el otro y se juntan las dos listas. Importar dos veces no duplica partidas. Incluye los retos, los finales, el repaso de aperturas y las aprendidas.
 
 ## 9. Más adelante: motor propio
 
