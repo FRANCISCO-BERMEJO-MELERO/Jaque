@@ -18,7 +18,7 @@ La ficha **Jugar** recuerda lo último que elegiste.
 - **Contra la máquina.** Eliges rival entre cinco figuras, del peón (el más flojo) a la dama, y tu color, o que salga al azar.
 - **Seguir.** Si la última partida quedó a medias, tiene su propia ficha y se ve de fondo tal como está.
 
-En la ficha **Mis partidas** salen las tres últimas terminadas, para repetirlas.
+En la ficha **Mis partidas** salen las tres últimas terminadas, para repetirlas; con el móvil tumbado, dos.
 
 ## Mover
 

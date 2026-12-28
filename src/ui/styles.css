@@ -98,7 +98,8 @@ body:not([data-screen='menu']) #menu { display: none; }
 #menu h1 .face { fill: #fffaf0; }
 #menu h1 .crown { fill: var(--marker); }
 #panel { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.8rem; width: min(27rem, 100%); padding: 1rem 0 clamp(0.8rem, 3vh, 2rem); }
-#title { font-size: clamp(3rem, 10.5vh, 6.2rem); line-height: 1; letter-spacing: -0.03em; white-space: nowrap; text-shadow: 0 2px 18px rgb(8 10 20 / 60%); }
+/* El hueco de abajo es para los rabos de la «p» y la «J», que se salen de una línea tan justa. */
+#title { font-size: clamp(3rem, 10.5vh, 6.2rem); line-height: 1; padding-bottom: 0.14em; letter-spacing: -0.03em; white-space: nowrap; text-shadow: 0 2px 18px rgb(8 10 20 / 60%); }
 #offer:empty { display: none; }
 #offer p { margin: 0; font-size: 1.1rem; text-shadow: 0 1px 6px rgb(8 10 20 / 90%); }
 #offer p b { font-size: 1.35rem; }
@@ -512,7 +513,8 @@ body:not([data-screen='play']) #play { display: none; }
   :root { --drawer: min(24rem, 52%); --head: 3.8rem; }
   #menu { --ficha: 6.4rem; padding: 0.6rem 1rem 0; }
   #menu h1 { --logo: 3.4rem; right: 1rem; }
-  #panel { gap: 0.3rem; width: min(24rem, 60%); padding: 0 0 0.5rem; }
+  #recent button:nth-child(3) { display: none; }
+  #panel { gap: 0.6rem; width: min(24rem, 60%); padding: 0 0 0.5rem; }
   #title { font-size: 2.6rem; }
   [data-pick='jugar'] #title { display: none; }
   #shelf { height: 3.9rem; margin: 0 -1rem; padding: 0 1rem; }
