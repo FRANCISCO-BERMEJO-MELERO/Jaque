@@ -2,13 +2,14 @@
 
 ## Empezar una partida
 
-El menú es el propio tablero: cada opción es una figura, y se elige tocándola a ella o a su tarjeta.
+Todo se elige en el menú, que recuerda lo último que jugaste.
 
-![El menú, en el patio andaluz](capturas/menu.jpg)
+![El menú, con una partida a medias](capturas/menu.jpg)
 
 - **Dos jugadores.** Os turnáis en el mismo dispositivo. Los nombres son opcionales y se recuerdan.
 - **Contra la máquina.** Eliges rival entre cinco figuras, del peón (el más flojo) a la dama, y tu color, o que salga al azar.
-- **Continuar.** Aparece en el menú cuando la última partida quedó a medias.
+- **Seguir.** Si la última partida quedó a medias, el diagrama la enseña tal como está. Toca el botón o el propio diagrama para retomarla.
+- **Últimas partidas.** En el ordenador salen las tres últimas terminadas, para repetirlas.
 
 ## Mover
 
@@ -48,7 +49,7 @@ Toca la pantalla durante un plano para pasarlo deprisa. Si el dispositivo pide m
 
 ## Mis partidas
 
-Se guardan en cada jugada. Las que están a medias salen arriba: al abrirlas se sigue jugando. Las terminadas se abren para repetirlas:
+Se guardan en cada jugada. En el ordenador, al señalar una se ve en el diagrama cómo quedó. Las que están a medias salen arriba: al abrirlas se sigue jugando. Las terminadas se abren para repetirlas:
 
 - Con los botones, tocando una jugada de la lista, o con las flechas izquierda y derecha, Inicio y Fin.
 - **Reproducir** la pasa entera, con los efectos y los planos.
@@ -79,7 +80,7 @@ Los libres son Ruinas de la selva, Islas del cielo, Fondo del mar, Oasis del far
 
 ## En el móvil
 
-![Elegir rival en un tamaño de móvil](capturas/movil.jpg)
+![El menú en un tamaño de móvil](capturas/movil.jpg)
 
 Por wifi, sin HTTPS, se puede jugar y guardar, pero no usarla sin conexión: el navegador solo lo permite con una dirección segura.
 

@@ -21,7 +21,6 @@ Para abrirla en el móvil, con los dos aparatos en la misma wifi: `npm run dev -
 | `npm run typecheck` | Comprueba los tipos |
 | `npm run build` | Compila la web en `dist/` |
 | `npm run preview` | Sirve lo compilado; así se prueba el uso sin conexión |
-| `npm run figures` | Vuelve a dibujar las figuras pequeñas de la interfaz |
 
 ## Documentación
 

@@ -67,7 +67,6 @@ Comprobado:
 
 Sin empezar. Al terminar cada uno, se quita de aquí y se corrige lo que diga el resto del documento.
 
-- **Menús:** le siguen pareciendo pobres y genéricos. El inicial tiene que ser más intuitivo y menos 3D. Antes de construirlo se le enseñan dos o tres bocetos.
 - **Valorar las jugadas:** al practicar y al revisar una partida, cada jugada lleva su valoración y comentarios (sección 6).
 
 ## 4. Decisiones técnicas
@@ -125,8 +124,9 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 ### Los menús
 
-- No llevan tarjetas ni paneles genéricos: se elige sobre el tablero, con figuras.
-- Lo que hay que leer va en papel, como en un torneo: planillas, tarjetas de mesa y rotulador.
+- El inicial es plano e intuitivo: a un lado, un diagrama con la partida a medias; al otro, lo que se puede hacer.
+- Rival, color y nombres se eligen ahí mismo, y se empieza sin pasar por otra pantalla. Se recuerda lo último elegido.
+- El resto de la interfaz lleva el mismo estilo y las mismas figuras planas.
 
 ### Las partidas
 

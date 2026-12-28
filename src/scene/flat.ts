@@ -1,4 +1,4 @@
-/** Las figuras planas de la vista desde arriba, dibujadas en un cuadro de 100 × 100. */
+/** Las figuras planas, dibujadas en un cuadro de 100 × 100: las de los menús y las de la vista desde arriba. */
 interface Drawing { readonly shape: string; /** Trazos interiores. */ readonly lines: string }
 
 const DRAWINGS: Readonly<Record<string, Drawing>> = {
@@ -13,6 +13,14 @@ export const FLAT_KINDS = 'pnbrqk';
 
 const LIGHT = '#fbf4e4';
 const DARK = '#22232b';
+
+/** Las doce figuras como símbolos de SVG, para ponerlas en la página con «use»: «wq» es la dama blanca. */
+export const flatSymbols = (): string => [...FLAT_KINDS].flatMap((kind) => [[LIGHT, DARK, 'w'], [DARK, LIGHT, 'b']].map(([fill, other, color]) => {
+  const { shape, lines } = DRAWINGS[kind]!;
+  return `<symbol id="${color}${kind}" viewBox="0 0 100 100"><g stroke-linejoin="round" stroke-linecap="round">`
+    + (color === 'b' ? `<path d="${shape}" fill="none" stroke="${LIGHT}" stroke-width="9"/>` : '')
+    + `<path d="${shape}" fill="${fill}" stroke="${DARK}" stroke-width="${color === 'b' ? 4 : 6}"/><path d="${lines}" fill="none" stroke="${other}" stroke-width="3.6"/></g></symbol>`;
+})).join('');
 
 /** Las doce figuras en una sola imagen: una columna por tipo, las blancas arriba y las negras debajo. */
 export function drawFlats(cell: number): HTMLCanvasElement {

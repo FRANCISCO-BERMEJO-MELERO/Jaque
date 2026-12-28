@@ -7,15 +7,14 @@ import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
 import type { Color, Move, PieceType, Square } from '../rules/index.ts';
-import { TILES } from '../scene/arenas.ts';
 import type { ArenaName } from '../scene/arenas.ts';
+import { flatSymbols } from '../scene/flat.ts';
 import { Renderer } from '../scene/renderer.ts';
 import { Stage, calm } from '../scene/stage.ts';
-import type { Spot } from '../scene/stage.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
-import { PIECE_NAMES, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
-import { PANELS, TABS, css, remember, settings } from './settings.ts';
+import { PIECE_NAMES, diagramHtml, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
+import { PANELS, TABS, remember, settings } from './settings.ts';
 import type { Settings, Tab } from './settings.ts';
 
 const BASE = import.meta.env.BASE_URL;
@@ -55,7 +54,7 @@ const seat = (): Color => (saved?.mode === 'duo' && settings.camera !== 'fija' &
 function showArena(name: ArenaName): void {
   dress(name);
   if (name === shown) return;
-  stage.renderer.setArena(name, shown !== null && !calm());
+  stage.renderer.setArena(name, shown !== null && !stage.resting && !calm());
   shown = name;
 }
 
@@ -65,9 +64,6 @@ function dress(name: ArenaName): void {
   renderer.figures = settings.figures === 'propia' ? SCENES[name].figures : settings.figures;
   if (renderer.hour !== settings.hour) renderer.refreshShadows();
   renderer.hour = settings.hour;
-  // Las casillas de los menús llevan los colores de las losetas.
-  document.body.style.setProperty('--tile-a', css(TILES[renderer.tiles].a));
-  document.body.style.setProperty('--tile-b', css(TILES[renderer.tiles].b));
   Object.assign(stage, { move: settings.move, capture: settings.capture, mate: settings.mate, camera: settings.camera });
 }
 
@@ -97,8 +93,9 @@ function enter(next: SavedGame, entrance: boolean): void {
   replay = next.result ? game.moves.length : null;
   since = performance.now();
   stage.active = true;
-  show('play');
+  // Antes de enseñar el tablero: desde el menú no hay nada que fundir.
   showArena(arenaOf(game));
+  show('play');
   stage.set(game.position, game.moves.at(-1) ?? null, canPlay(), entrance);
   void stage.arrive(seat());
   refresh();
@@ -377,7 +374,7 @@ function announce(square: Square): void {
 
 // Pantallas
 
-type Screen = 'menu' | 'duo' | 'rival' | 'games' | 'settings' | 'play';
+type Screen = 'menu' | 'games' | 'settings' | 'play';
 let screen: Screen = 'menu';
 let tab: Tab = 'escenarios';
 
@@ -385,6 +382,8 @@ function show(next: Screen): void {
   screen = next;
   document.body.dataset.screen = next;
   if (next !== 'play') stop();
+  // En estas dos el diagrama ocupa el sitio del tablero.
+  stage.resting = next === 'menu' || next === 'games';
   find('drawer').hidden = next === 'play' || next === 'menu';
   if (next === 'menu' || next === 'play') find('drawer').replaceChildren();
 }
@@ -399,22 +398,70 @@ function home(): void {
   saved = null;
   stage.active = false;
   show('menu');
-  void offerResume();
   showArena(settings.arena);
-  gather();
+  renderNew();
+  void offerGames();
 }
 
-async function offerResume(): Promise<void> {
+/** Enseña una partida en el diagrama, vista desde quien la juega; sin partida, la posición inicial. */
+function picture(one?: SavedGame): void {
+  const near = one ? (one.mode === 'rival' ? one.color : 'w') : settings.mode === 'rival' && settings.side === 'b' ? 'b' : 'w';
+  let current = new Game();
+  try {
+    if (one) current = openGame(one);
+  } catch { /* Una partida dañada se queda en la posición inicial. */ }
+  const box = find('diagram');
+  box.innerHTML = `<div>${diagramHtml(current.position, current.moves.at(-1), near)}</div>`;
+  box.ariaLabel = one ? `Partida de ${one.names.w} contra ${one.names.b}` : 'Posición inicial';
+}
+
+/** A quién le toca, o nada si la partida está dañada. */
+function moverOf(one: SavedGame): Color | undefined {
+  try {
+    return openGame(one).position.turn;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Ofrece seguir la última partida a medias y enseña las más recientes. */
+async function offerGames(): Promise<void> {
   const resume = find('resume');
   resume.hidden = true;
+  delete find('diagram').dataset.go;
+  find('recent').replaceChildren();
+  picture();
+  let games: SavedGame[];
   try {
-    const [latest] = await listGames();
-    if (!latest || latest.result || latest.moves.length === 0) return;
+    games = await listGames();
+  } catch {
+    // Sin partidas guardadas no hay nada que ofrecer.
+    return;
+  }
+  if (screen !== 'menu') return;
+  const [latest] = games;
+  const mover = latest && moverOf(latest);
+  if (latest && mover && !latest.result && latest.moves.length > 0) {
     resume.hidden = false;
     resume.dataset.id = latest.id;
-    resume.querySelector('small')!.textContent = `${latest.names.w} contra ${latest.names.b}, ${plural(Math.ceil(latest.moves.length / 2), 'jugada', 'jugadas')}`;
-  } catch { /* Sin partidas guardadas no hay nada que ofrecer. */ }
+    find('diagram').dataset.go = 'resume';
+    picture(latest);
+    resume.querySelector('b')!.textContent = latest.mode === 'duo' ? `Le toca a ${latest.names[mover]}` : mover === latest.color ? 'Te toca mover' : 'Le toca a tu rival';
+    resume.querySelector('small')!.textContent = `${latest.mode === 'duo' ? `${latest.names.w} contra ${latest.names.b}` : `Contra ${LEVELS[latest.level!].name}`}, ${plural(Math.ceil(latest.moves.length / 2), 'jugada', 'jugadas')}. ${when(latest.created)}`;
+  }
+  const done = games.filter(({ result }) => result).slice(0, 3);
+  if (done.length > 0) find('recent').innerHTML = `<h2>Últimas partidas</h2>${done.map((one) => `<button type="button" data-open="${one.id}">
+    <span class="score ${outcome(one)}">${points(one)}</span><b>${one.mode === 'duo' ? `${escape(one.names.w)} contra ${escape(one.names.b)}` : `Contra ${LEVELS[one.level!].name}`}</b><small>${when(one.created)}</small></button>`).join('')}`;
 }
+
+/** «Hoy a las 10:30», «Ayer a las 10:30» o la fecha. */
+function when(time: number): string {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(time).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days > 1) return new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long' }).format(time);
+  return `${days === 1 ? 'Ayer' : 'Hoy'} a las ${new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' }).format(time)}`;
+}
+
+const points = ({ result }: SavedGame): string => (!result ? 'Seguir' : result.winner ? { w: '1-0', b: '0-1' }[result.winner] : '½-½');
 
 /** Muestra de lo que se personaliza: se juega sola la apertura del escenario. */
 async function attract(from = new Game(), text?: string, circling = true): Promise<void> {
@@ -446,70 +493,31 @@ for (const part of ['move', 'capture', 'camera'] as const) {
   DEMOS[part] = () => void attract(new Game('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5'), 'Bxf7+ Kxf7 Nxe5+ Nxe5 d4 Nxe4 Nxe4 Bxd4 Qxd4', false);
 }
 
-// Menús sobre el tablero: cada opción es una figura y su rótulo la sigue.
-
-const upright = (): boolean => innerWidth < innerHeight;
-
-/** Reparto de las pantallas que se eligen en el tablero; de pie, en el móvil, el menú va en columna. */
-function gather(drop = true): void {
-  if (screen === 'menu') {
-    const tall = upright();
-    const spots = tall ? [[-2.5, -3.5], [-1.5, -3.5], [-1.5, -1.5], [-1.5, 0.5], [-1.5, 2.5]] : [[-3.5, 0.5], [-2.5, -0.5], [-0.5, 0.5], [1.5, 0.5], [3.5, 0.5]];
-    const cast = [['k', 'w'], ['k', 'b'], ['n', 'w'], ['r', 'b'], ['b', 'w']] as const;
-    stage.gather(cast.map(([kind, color], i) => ({ kind, color, x: spots[i]![0]!, z: spots[i]![1]! })),
-      tall ? { pitch: 0.72, width: 4.7, height: 8.6, x: -0.7, z: -0.6 } : { pitch: 0.5, width: 9.8, height: 5.2, x: 0, z: 0.1 }, drop);
-  } else if (screen === 'duo') {
-    stage.gather([{ kind: 'k', color: 'w', x: -1.5, z: 0.5 }, { kind: 'k', color: 'b', x: 0.5, z: 0.5 }],
-      { pitch: 0.46, width: 4.3, height: 4.4, x: -0.5, z: upright() ? 1.5 : 0.9 }, drop);
-  } else if (screen === 'rival') {
-    const form = find('drawer').querySelector('form')!;
-    const data = new FormData(form);
-    const color: Color = data.get('color') === 'b' ? 'w' : 'b';
-    stage.gather(levels.map((level, i) => ({ kind: LEVEL_PIECES[level], color, x: i - 2.5, z: i % 2 ? -0.5 : 0.5 })),
-      { pitch: 0.5, width: 5.7, height: 5, x: -0.5, z: 1 }, drop);
-    stage.choose(Number(data.get('level')) - 1);
-  }
-}
-
-function follow(spots: readonly Spot[]): void {
-  for (const element of document.querySelectorAll<HTMLElement>(`${screen === 'menu' ? '#menu' : '#drawer'} [data-cast]`)) {
-    const group = element.dataset.cast!.split(' ').map((i) => spots[Number(i)]!);
-    const x = group.reduce((sum, spot) => sum + spot.x, 0) / group.length;
-    const [first, last] = [group[0]!, group.at(-1)!];
-    element.style.cssText = `--x:${x.toFixed(1)}px;--y:${first.y.toFixed(1)}px;--cell:${first.cell.toFixed(1)}px;--right:${(last.x + last.cell / 2).toFixed(1)}px;--group:${group.length}`;
-  }
-}
-
-function setupDuo(): void {
-  show('duo');
-  const card = (cast: number, name: string, title: string, value: string): string =>
-    `<label class="stand" data-cast="${cast}"><small>${title}</small><input name="${name}" maxlength="20" autocomplete="off" placeholder="Nombre" value="${escape(value)}" /></label>`;
-  drawer('Dos jugadores', `<form data-start="duo">${card(0, 'white', 'Con blancas', settings.white)}${card(1, 'black', 'Con negras', settings.black)}
-    <div class="sheet"><p>Os turnáis en este dispositivo. La cámara cruza el tablero en cada jugada; toca la pantalla para saltártelo.</p>
-    <button type="button" data-go="swap">${iconHtml('swap')}<span>Cambiar los colores</span></button>
-    <button class="primary">Empezar</button></div></form>`);
-  gather();
-}
-
 const levels = [1, 2, 3, 4, 5] as const satisfies readonly Level[];
 
-function setupRival(): void {
-  show('rival');
-  const colors = [['w', 'Blancas', squareHtml('k', 'w')], ['b', 'Negras', squareHtml('k', 'b')], ['random', 'Al azar', `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`]] as const;
-  drawer('Elige rival', `<form data-start="rival">
-    <fieldset class="line"><legend class="unseen">Nivel</legend>${levels.map((level, i) =>
-      `<label class="stand" data-cast="${i}"><input type="radio" name="level" value="${level}" ${level === settings.level ? 'checked' : ''} /><b>${LEVELS[level].name}</b></label>`).join('')}</fieldset>
-    <div class="sheet"><p id="foe" aria-live="polite"></p>
-    <fieldset class="colors"><legend>Juegas con</legend>${colors.map(([value, name, picture], i) =>
-      `<label class="choice"><input type="radio" name="color" value="${value}" ${i === 0 ? 'checked' : ''} />${picture}<b>${name}</b></label>`).join('')}</fieldset>
-    <button class="primary">Empezar</button></div></form>`);
-  describeFoe();
-  gather();
+/** Guarda los nombres escritos, que si no se perderían al volver a pintar el formulario. */
+function keepNames(): void {
+  if (settings.mode !== 'duo') return;
+  const data = new FormData(find<HTMLFormElement>('new'));
+  remember({ white: String(data.get('white')).trim(), black: String(data.get('black')).trim() });
 }
 
-function describeFoe(): void {
-  const level = Number(find('drawer').querySelector<HTMLInputElement>('[name="level"]:checked')!.value) as Level;
-  find('foe').innerHTML = `<b>${LEVELS[level].name}</b><small>${LEVELS[level].description}</small>`;
+/** La partida nueva se elige entera en la portada, y se recuerda para la próxima. */
+function renderNew(): void {
+  const radio = (name: string, value: string | number, on: boolean, body: string): string =>
+    `<label><input type="radio" name="${name}" value="${value}" ${on ? 'checked' : ''} />${body}</label>`;
+  const player = (color: Color, name: string, value: string): string =>
+    `<label>${squareHtml('k', color)}<span class="unseen">Nombre de las ${SIDES[color]}</span><input name="${name}" maxlength="20" autocomplete="off" placeholder="${capital(SIDES[color])}" value="${escape(value)}" /></label>`;
+  const { mode, side, level } = settings;
+  const kings = `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`;
+  find('new').innerHTML = `<h2>Partida nueva</h2>
+    <fieldset class="modes"><legend class="unseen">Contra quién</legend>${radio('mode', 'rival', mode === 'rival', 'Contra la máquina')}${radio('mode', 'duo', mode === 'duo', 'Dos jugadores')}</fieldset>
+    ${mode === 'rival' ? `<fieldset class="levels"><legend class="unseen">Nivel</legend>${levels.map((one) => radio('level', one, one === level, `${figureHtml(LEVEL_PIECES[one], 'b')}<b>${LEVELS[one].name}</b>`)).join('')}</fieldset>
+    <p id="foe" aria-live="polite"><b>${LEVELS[level as Level].name}. </b>${LEVELS[level as Level].description}</p>
+    <fieldset class="sides"><legend class="unseen">Tus figuras</legend>${radio('side', 'w', side === 'w', `${squareHtml('k', 'w')}Blancas`)}${radio('side', 'b', side === 'b', `${squareHtml('k', 'b')}Negras`)}${radio('side', 'random', side === 'random', `${kings}Al azar`)}</fieldset>`
+    : `<div class="players">${player('w', 'white', settings.white)}${player('b', 'black', settings.black)}<button type="button" data-go="swap" aria-label="Cambiar los colores">${iconHtml('swap')}</button></div>
+    <p>Os turnáis en este dispositivo, y la cámara cambia de lado en cada jugada.</p>`}
+    <button class="primary">Jugar</button>`;
 }
 
 /** Con qué color se lee el resultado: entre dos no gana ni pierde «quien juega». */
@@ -528,6 +536,7 @@ function opening({ moves, startFen }: SavedGame): string {
   }
 }
 
+let listed: readonly SavedGame[] = [];
 async function showGames(): Promise<void> {
   show('games');
   drawer('Mis partidas', '<p>Buscando partidas…</p>');
@@ -539,13 +548,14 @@ async function showGames(): Promise<void> {
     return;
   }
   if (screen !== 'games') return;
-  const date = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  listed = games;
+  picture(games[0]);
   drawer('Mis partidas', games.length === 0 ? '<p>Todavía no hay ninguna. Se guardan solas en cuanto empiezas a jugar.</p>'
     : `<ul class="games">${games.map((one) => `<li><button type="button" class="open" data-open="${one.id}">
-        <span class="score ${outcome(one)}">${one.result ? (one.result.winner ? { w: '1-0', b: '0-1' }[one.result.winner] : '½-½') : 'Seguir'}</span>
+        <span class="score ${outcome(one)}">${points(one)}</span>
         <span class="names"><small>Blancas</small><b>${escape(one.names.w)}</b><small>Negras</small><b>${escape(one.names.b)}</b></span>
         <span class="line">${opening(one)}</span>
-        <small>${one.result ? `${capital(describeResult(one.result, one.names).detail)}. ` : ''}${date.format(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
+        <small>${one.result ? `${capital(describeResult(one.result, one.names).detail)}. ` : ''}${when(one.created)}, ${plural(Math.ceil(one.moves.length / 2), 'jugada', 'jugadas')}${one.level ? `, nivel ${LEVELS[one.level].name}` : ''}</small></button>
         <button type="button" data-delete="${one.id}" aria-label="Borrar la partida de ${escape(one.names.w)} contra ${escape(one.names.b)}">${iconHtml('trash')}</button></li>`).join('')}</ul>`);
 }
 
@@ -586,7 +596,7 @@ async function openSaved(id: string): Promise<void> {
 
 function listen(): void {
   const actions: Record<string, () => void> = {
-    duo: setupDuo, rival: setupRival, games: () => void showGames(), settings: showSettings, back,
+    games: () => void showGames(), settings: showSettings, back,
     resume: () => void openSaved(find('resume').dataset.id!),
     menu: home,
     undo, hint: () => void help(), resign: () => void giveUp('resign'), draw: () => void giveUp('draw'),
@@ -603,7 +613,7 @@ function listen(): void {
     },
     branch,
     swap: () => {
-      const [white, black] = ['white', 'black'].map((name) => find('drawer').querySelector<HTMLInputElement>(`[name="${name}"]`)!);
+      const [white, black] = ['white', 'black'].map((name) => find('new').querySelector<HTMLInputElement>(`[name="${name}"]`)!);
       [white!.value, black!.value] = [black!.value, white!.value];
     },
   };
@@ -637,37 +647,37 @@ function listen(): void {
   document.addEventListener('change', (event) => {
     const target = event.target as HTMLInputElement;
     if (target.matches('[data-follow]')) remember({ follow: target.checked });
-    else if (target.name === 'level') {
-      stage.choose(Number(target.value) - 1);
-      describeFoe();
-    } else if (target.name === 'color') gather(false);
+    else if (target.form?.id === 'new' && target.type === 'radio') {
+      const { name, value } = target;
+      keepNames();
+      remember({ [name]: name === 'level' ? Number(value) : value });
+      renderNew();
+      find('new').querySelector<HTMLElement>(`[name="${name}"]:checked`)!.focus();
+      if (find('resume').hidden) picture();
+    }
   });
-  // En el menú, la figura de la opción que se señala da un salto.
+  // En «Mis partidas», el diagrama enseña la que se señala.
   for (const event of ['pointerover', 'focusin'] as const) document.addEventListener(event, ({ target }) => {
-    const card = screen === 'menu' ? (target as HTMLElement).closest?.<HTMLElement>('.stand') : null;
-    if (card) stage.choose(Number(card.dataset.cast!.split(' ')[0]));
+    const id = screen === 'games' ? (target as HTMLElement).closest?.<HTMLElement>('[data-open]')?.dataset.open : undefined;
+    if (id && id !== find('diagram').dataset.id) {
+      find('diagram').dataset.id = id;
+      picture(listed.find((one) => one.id === id));
+    }
   });
-  addEventListener('resize', () => { if (screen === 'menu' || screen === 'duo' || screen === 'rival') gather(false); });
   document.addEventListener('submit', (event) => {
-    const form = event.target as HTMLFormElement;
-    const kind = form.dataset.start;
-    if (!kind) return;
+    if ((event.target as HTMLElement).id !== 'new') return;
     event.preventDefault();
-    const data = new FormData(form);
-    if (kind === 'duo') {
-      const [white, black] = ['white', 'black'].map((name) => String(data.get(name)).trim()) as [string, string];
-      remember({ white, black });
-      const names = { w: white || 'Blancas', b: black || 'Negras' };
+    if (settings.mode === 'duo') {
+      keepNames();
+      const names = { w: settings.white || 'Blancas', b: settings.black || 'Negras' };
       // Con el mismo nombre no se sabría quién ha ganado.
       if (names.w === names.b) names.b += ' 2';
       tally = {};
       begin({ mode: 'duo', color: 'w', level: null, names });
     } else {
-      const level = Number(data.get('level'));
+      const { level, side } = settings;
       if (!isLevel(level)) return;
-      remember({ level });
-      const pick = data.get('color');
-      const color: Color = pick === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : pick === 'b' ? 'b' : 'w';
+      const color: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
       begin({ mode: 'rival', color, level, names: { [color]: 'Tú', [opposite(color)]: 'Stockfish' } as Record<Color, string> });
     }
   });
@@ -685,10 +695,10 @@ function listen(): void {
 }
 
 try {
+  find('pieces').innerHTML = flatSymbols();
   const response = await fetch(`${BASE}figures.bin`);
   if (!response.ok) throw new Error('no se han podido cargar las figuras');
   stage = new Stage(new Renderer(find<HTMLCanvasElement>('board'), await response.arrayBuffer()), (moves, dropped) => void choose(moves, dropped), announce);
-  stage.onCast = follow;
   listen();
   home();
   find('loading').remove();

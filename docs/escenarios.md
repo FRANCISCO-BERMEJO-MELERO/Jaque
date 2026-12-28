@@ -9,7 +9,7 @@ Se añade a `ARENAS`, en `arenas.ts`. **Siempre al final:** la semilla del decor
 | Campo | Qué es |
 | --- | --- |
 | `name`, `note` | Lo que se lee en «Personalización» |
-| `opening` | Opcional. `line` son las jugadas que lo activan y `rest`, cómo sigue la muestra del menú. En notación inglesa |
+| `opening` | Opcional. `line` son las jugadas que lo activan y `rest`, cómo sigue la muestra de «Personalización». En notación inglesa |
 | `light` | Dirección, color y fuerza del sol, cielo, suelo, niebla y exposición |
 | `fog` | A qué distancia empieza y acaba la niebla |
 | `height` | Altura del terreno en cada punto |
@@ -59,7 +59,7 @@ Un dibujo nuevo se programa en `shaders.ts`, donde se compara `uTile`. Las casil
 
 `FIGURES` define los materiales: color, vetas, brillo, luz propia y metal de los detalles. Los tipos son 0 liso, 1 con vetas, 2 madera y 3 con grietas. Los dos bandos tienen que distinguirse también de las losetas; el contorno ayuda, pero no arregla dos colores iguales.
 
-La forma es común a todos los juegos y está en `tools/sculptures.ts`. Lo que distingue a cada figura es el remate: conviene exagerarlo y mirarlo a tamaño de móvil. Si crecen, el rey y la dama vuelven a taparse con los peones. Después de cambiarla: `npm run figures` y volver a arrancar.
+La forma es común a todos los juegos y está en `tools/sculptures.ts`. Lo que distingue a cada figura es el remate: conviene exagerarlo y mirarlo a tamaño de móvil. Si crecen, el rey y la dama vuelven a taparse con los peones. Después de cambiarla hay que volver a arrancar.
 
 ## Luces
 
