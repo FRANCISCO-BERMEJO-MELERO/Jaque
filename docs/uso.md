@@ -2,14 +2,23 @@
 
 ## Empezar una partida
 
-Todo se elige en el menú, que recuerda lo último que jugaste.
+El menú es una fila de fichas. Al elegir una, el fondo cambia y se ve qué hay en ella:
 
-![El menú, con una partida a medias](capturas/menu.jpg)
+| Con | Elegir | Entrar |
+| --- | --- | --- |
+| Ratón | Señala la ficha | Púlsala, o pulsa el botón rojo |
+| Dedo | Toca la ficha | Tócala otra vez, o toca el botón rojo |
+| Teclado | Flechas izquierda y derecha | Intro |
+
+La ficha **Jugar** recuerda lo último que elegiste.
+
+![El menú, con las aperturas elegidas](capturas/menu.jpg)
 
 - **Dos jugadores.** Os turnáis en el mismo dispositivo. Los nombres son opcionales y se recuerdan.
 - **Contra la máquina.** Eliges rival entre cinco figuras, del peón (el más flojo) a la dama, y tu color, o que salga al azar.
-- **Seguir.** Si la última partida quedó a medias, el diagrama la enseña tal como está. Toca el botón o el propio diagrama para retomarla.
-- **Últimas partidas.** En el ordenador salen las tres últimas terminadas, para repetirlas.
+- **Seguir.** Si la última partida quedó a medias, tiene su propia ficha y se ve de fondo tal como está.
+
+En la ficha **Mis partidas** salen las tres últimas terminadas, para repetirlas.
 
 ## Mover
 
@@ -54,7 +63,7 @@ El comentario solo da un motivo cuando se ve en el tablero, como una pieza sin d
 
 ## Ejercicios
 
-Salen de tus propios errores contra la máquina, en las partidas ya valoradas. El menú dice cuántos tienes pendientes.
+Salen de tus propios errores contra la máquina, en las partidas ya valoradas. Su ficha dice cuántos tienes pendientes.
 
 Se te pone delante la posición en la que fallaste para que busques algo mejor. Vale cualquier jugada buena, no solo la mejor. **Pista** señala la figura, y **Ver la solución** la juega, pero entonces el ejercicio sigue pendiente.
 
@@ -70,7 +79,7 @@ Hay seis: italiana, defensa con 1… e5, gambito de dama rehusado y, más breves
 
 ### Repaso
 
-Añade líneas desde una ficha o al acabar de practicar una. Las que aciertas vuelven a los 1, 3, 7 y 21 días; si fallas, al día siguiente. El menú dice cuántas tocan hoy.
+Añade líneas desde una ficha o al acabar de practicar una. Las que aciertas vuelven a los 1, 3, 7 y 21 días; si fallas, al día siguiente. Su ficha dice cuántas tocan hoy.
 
 Se juegan de memoria. Pedir una pista o hacer una jugada mala cuenta como fallo. Salirte una vez a otra jugada buena, no.
 

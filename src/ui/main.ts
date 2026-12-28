@@ -27,6 +27,8 @@ import type { Lesson, Table } from './lessons.ts';
 import { capturedBy, materialLead } from './material.ts';
 import { SCENES, openingScene } from './openings.ts';
 import { PIECE_NAMES, diagramHtml, figureHtml, iconHtml, pieceName, squareHtml } from './pieces.ts';
+import { OPTIONS, coverHtml, shelfHtml } from './portada.ts';
+import type { Option } from './portada.ts';
 import { PracticeLesson } from './practice.ts';
 import { progressHtml } from './progress.ts';
 import { PANELS, TABS, remember, settings } from './settings.ts';
@@ -826,7 +828,7 @@ function show(next: Screen): void {
   if (next !== 'play') stop();
   // En estas el diagrama ocupa el sitio del tablero.
   stage.resting = next !== 'settings' && next !== 'play';
-  document.body.classList.toggle('flat', stage.resting);
+  document.body.classList.toggle('flat', stage.resting && next !== 'menu');
   delete find('diagram').dataset.id;
   find('drawer').hidden = next === 'play' || next === 'menu';
   if (next === 'menu' || next === 'play') find('drawer').replaceChildren();
@@ -838,13 +840,13 @@ function drawer(title: string, body: string): void {
 }
 
 function home(): void {
+  // Al dejar una partida a medias, lo natural es que espere ahí mismo.
+  if (saved && !lesson && !over()) option = 'seguir';
   leave();
   saved = null;
   stage.active = false;
   show('menu');
-  showArena(settings.arena);
-  renderNew();
-  void offerGames();
+  void openMenu();
 }
 
 /** Enseña una partida en el diagrama, vista desde quien la juega; sin partida, la posición inicial. */
@@ -872,38 +874,85 @@ function moverOf(one: SavedGame): Color | undefined {
   }
 }
 
-/** Ofrece seguir la última partida a medias y enseña las más recientes. */
-async function offerGames(): Promise<void> {
-  const resume = find('resume');
-  resume.hidden = true;
-  delete find('diagram').dataset.go;
-  find('recent').replaceChildren();
-  find('pending').textContent = '';
-  find('due').textContent = String(dueLines(study, dayOf()).length || '');
-  picture();
-  let games: SavedGame[];
+let option: Option = 'jugar';
+/** Lo que el menú cuenta de cada opción. `open` es la partida a medias, si la hay. */
+let lobby: { games: readonly SavedGame[]; open: SavedGame | null; pending: number } = { games: [], open: null, pending: 0 };
+let greeted = false;
+
+/** Prepara el menú. Se queda en la opción de la que se viene; la primera vez o al dejar una partida, en la que está a medias. */
+async function openMenu(): Promise<void> {
+  let games: SavedGame[] = [];
   try {
     games = await listGames();
-  } catch {
-    // Sin partidas guardadas no hay nada que ofrecer.
-    return;
-  }
+  } catch { /* Sin partidas guardadas quedan las demás opciones. */ }
   if (screen !== 'menu') return;
   const [latest] = games;
-  const mover = latest && moverOf(latest);
-  if (latest && mover && !latest.result && latest.moves.length > 0) {
-    resume.hidden = false;
-    resume.dataset.id = latest.id;
-    find('diagram').dataset.go = 'resume';
-    picture(latest);
-    resume.querySelector('b')!.textContent = latest.mode === 'duo' ? `Le toca a ${latest.names[mover]}` : mover === latest.color ? 'Te toca mover' : 'Le toca a tu rival';
-    resume.querySelector('small')!.textContent = `${latest.mode === 'duo' ? `${latest.names.w} contra ${latest.names.b}` : `Contra ${LEVELS[latest.level!].name}`}, ${plural(Math.ceil(latest.moves.length / 2), 'jugada', 'jugadas')}. ${when(latest.created)}`;
+  const open = latest && !latest.result && latest.moves.length > 0 && moverOf(latest) ? latest : null;
+  lobby = { games, open, pending: drillsOf(games).filter(({ solved }) => !solved).length };
+  if (open && !greeted) option = 'seguir';
+  if (!open && option === 'seguir') option = 'jugar';
+  greeted = true;
+  const position = open && ((one: Game) => diagramHtml(one.position, one.moves.at(-1), open.mode === 'rival' ? open.color : 'w'))(openGame(open));
+  find('shelf').innerHTML = shelfHtml(option, position, { ejercicios: lobby.pending, aperturas: dueLines(study, dayOf()).length });
+  if (open) {
+    const one = openGame(open);
+    showArena(arenaOf(one));
+    stage.set(one.position, one.moves.at(-1) ?? null, false);
+    stage.face(open.mode === 'rival' ? open.color : 'w');
+  } else showArena(settings.arena);
+  renderNew();
+  pick(option);
+}
+
+/** Elige una opción: cambia la ilustración y lo que se cuenta de ella. */
+function pick(next: Option): void {
+  option = next;
+  for (const button of find('shelf').querySelectorAll<HTMLElement>('[data-option]')) button.toggleAttribute('aria-current', button.dataset.option === next);
+  for (const button of find('shelf').querySelectorAll('[aria-current]')) button.setAttribute('aria-current', 'true');
+  // La partida a medias se ve en su escenario; las demás tapan el tablero, que deja de dibujarse.
+  stage.resting = next !== 'seguir';
+  const cover = find('cover');
+  const old = [...cover.children];
+  if (next === 'seguir') for (const one of old) one.classList.add('gone');
+  else cover.insertAdjacentHTML('beforeend', coverHtml(next));
+  setTimeout(() => { for (const one of old) one.remove(); }, 600);
+  document.body.dataset.pick = next;
+  find('title').textContent = OPTIONS[next];
+  find('new').hidden = next !== 'jugar';
+  find('offer').innerHTML = offerHtml(next);
+}
+
+function offerHtml(one: Option): string {
+  const { games, open, pending } = lobby;
+  const button = (go: string, text: string): string => `<button type="button" data-go="${go}">${text}</button>`;
+  const card = (text: string, ...buttons: string[]): string => `<p>${text}</p><div class="answers">${buttons.join('')}</div>`;
+  const lines = dueLines(study, dayOf()).length;
+  const passed = ENDINGS.filter(({ id }) => study.endings[id]).length;
+  const done = games.filter(({ result }) => result);
+  const count = (kind: string): number => done.filter((game) => outcome(game) === kind).length;
+  switch (one) {
+    case 'jugar': return '';
+    case 'seguir': {
+      if (!open) return '';
+      const mover = moverOf(open)!;
+      const whose = open.mode === 'duo' ? `Le toca a ${escape(open.names[mover])}` : mover === open.color ? 'Te toca mover' : 'Le toca a tu rival';
+      const who = open.mode === 'duo' ? `${escape(open.names.w)} contra ${escape(open.names.b)}` : `Contra ${LEVELS[open.level!].name}`;
+      return card(`<b>${whose}</b>${who}, ${plural(Math.ceil(open.moves.length / 2), 'jugada', 'jugadas')}. ${when(open.created)}`, button('resume', 'Seguir la partida'));
+    }
+    case 'ejercicios': return card(pending > 0 ? `<b>${plural(pending, 'posición pendiente', 'posiciones pendientes')}</b>En todas fallaste. Encuentra algo mejor.` : '<b>Nada pendiente</b>Salen de los fallos de tus partidas contra la máquina.', button('drills', pending > 0 ? 'Empezar' : 'Ver ejercicios'));
+    case 'aperturas': return card(lines > 0 ? `<b>${plural(lines, 'línea', 'líneas')} para repasar hoy</b>También puedes estudiar fichas o abrir el catálogo.` : 'Estudia las ideas de cada una, practícalas y busca entre 3865 líneas.', ...(lines > 0 ? [button('recall', 'Repasar')] : []), button('openings', 'Abrir el libro'));
+    case 'finales': return card(`<b>${passed} de ${ENDINGS.length} superados</b>Quedan pocas figuras y no vale fallar.`, button('endings', 'Elegir final'));
+    case 'partidas': return `${done.length > 0 ? `<div id="recent">${done.slice(0, 3).map((game) => `<button type="button" data-open="${game.id}">
+      <span class="score ${outcome(game)}">${points(game)}</span><b>${game.mode === 'duo' ? `${escape(game.names.w)} contra ${escape(game.names.b)}` : `Contra ${LEVELS[game.level!].name}`}</b><small>${when(game.created)}</small></button>`).join('')}</div>` : '<p>Se guardan solas en cuanto empiezas a jugar.</p>'}<div class="answers">${button('games', games.length > 0 ? `Ver ${games.length === 1 ? 'la partida' : `las ${games.length}`}` : 'Abrir')}</div>`;
+    case 'progreso': return card(done.length > 0 ? `<b>${plural(count('won'), 'victoria', 'victorias')} y ${plural(count('lost'), 'derrota', 'derrotas')}</b>Mira cómo cambian tus errores con el tiempo.` : 'Aquí verás tus resultados y si cada vez fallas menos.', button('progress', 'Ver progreso'));
+    case 'ajustes': return card('Escenario, losetas, figuras, luz y efectos.', button('settings', 'Personalizar'));
   }
-  const pending = drillsOf(games).filter(({ solved }) => !solved).length;
-  find('pending').textContent = pending > 0 ? String(pending) : '';
-  const done = games.filter(({ result }) => result).slice(0, 3);
-  if (done.length > 0) find('recent').innerHTML = `<h2>Últimas partidas</h2>${done.map((one) => `<button type="button" data-open="${one.id}">
-    <span class="score ${outcome(one)}">${points(one)}</span><b>${one.mode === 'duo' ? `${escape(one.names.w)} contra ${escape(one.names.b)}` : `Contra ${LEVELS[one.level!].name}`}</b><small>${when(one.created)}</small></button>`).join('')}`;
+}
+
+/** Entra en la opción elegida. En la de jugar, lleva a su botón. */
+function enterOption(): void {
+  (option === 'jugar' ? find('new').querySelector<HTMLElement>('.primary') : null)?.focus();
+  if (option !== 'jugar') find('offer').querySelector<HTMLElement>('.answers button')?.click();
 }
 
 /** «Hoy a las 10:30», «Ayer a las 10:30» o la fecha. */
@@ -962,8 +1011,7 @@ function renderNew(): void {
     `<label>${squareHtml('k', color)}<span class="unseen">Nombre de las ${SIDES[color]}</span><input name="${name}" maxlength="20" autocomplete="off" placeholder="${capital(SIDES[color])}" value="${escape(value)}" /></label>`;
   const { mode, side, level, rated } = settings;
   const kings = `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`;
-  find('new').innerHTML = `<h2>Partida nueva</h2>
-    <fieldset class="modes"><legend class="unseen">Contra quién</legend>${radio('mode', 'rival', mode === 'rival', 'Contra la máquina')}${radio('mode', 'duo', mode === 'duo', 'Dos jugadores')}</fieldset>
+  find('new').innerHTML = `<fieldset class="modes"><legend class="unseen">Contra quién</legend>${radio('mode', 'rival', mode === 'rival', 'Contra la máquina')}${radio('mode', 'duo', mode === 'duo', 'Dos jugadores')}</fieldset>
     ${mode === 'rival' ? `<fieldset class="levels"><legend class="unseen">Nivel</legend>${levels.map((one) => radio('level', one, one === level, `${figureHtml(LEVEL_PIECES[one], 'b')}<b>${LEVELS[one].name}</b>`)).join('')}</fieldset>
     <p id="foe" aria-live="polite"><b>${LEVELS[level as Level].name}. </b>${LEVELS[level as Level].description}</p>
     <fieldset class="sides"><legend class="unseen">Tus figuras</legend>${radio('side', 'w', side === 'w', `${squareHtml('k', 'w')}Blancas`)}${radio('side', 'b', side === 'b', `${squareHtml('k', 'b')}Negras`)}${radio('side', 'random', side === 'random', `${kings}Al azar`)}</fieldset>
@@ -1112,7 +1160,7 @@ function listen(): void {
   const actions: Record<string, () => void> = {
     games: () => void showGames(), drills: () => void drill(), openings: () => void showOpenings(), endings: showEndings, progress: () => void showProgress(),
     recall: () => void recall(), learn: learnSheet, settings: showSettings, back,
-    resume: () => void openSaved(find('resume').dataset.id!),
+    resume: () => void openSaved(lobby.open!.id),
     menu: home, restore,
     backup: () => download(`jaque-copia-${today()}.json`, toBackup(listed, study), 'application/json'),
     pgn: () => download(`jaque-partidas-${today()}.pgn`, allToPgn(listed), 'application/x-chess-pgn'),
@@ -1177,6 +1225,34 @@ function listen(): void {
       if (saved && part === 'camera') void stage.sit(seat());
     }
   });
+  // Con el ratón, señalar una ficha la elige y pulsarla entra. Con el dedo, el primer toque elige y el segundo entra.
+  const shelf = find('shelf');
+  const optionOf = (event: Event): Option | undefined => (event.target as HTMLElement).closest<HTMLElement>('[data-option]')?.dataset.option as Option | undefined;
+  let chosen = false;
+  shelf.addEventListener('pointermove', (event) => {
+    const next = optionOf(event);
+    // Si el menú aparece bajo un ratón quieto, no se ha señalado nada.
+    if (event.pointerType === 'mouse' && (event.movementX || event.movementY) && next && next !== option) pick(next);
+  });
+  shelf.addEventListener('pointerdown', (event) => { chosen = optionOf(event) === option; });
+  shelf.addEventListener('focusin', (event) => {
+    const next = optionOf(event);
+    if (next && next !== option) pick(next);
+  });
+  shelf.addEventListener('click', (event) => {
+    const next = optionOf(event);
+    if (!next) return;
+    // Con el teclado no hay toque previo, y el foco ya la había elegido.
+    if (chosen || event.detail === 0) enterOption();
+    else if (next !== option) pick(next);
+    chosen = false;
+  });
+  shelf.addEventListener('keydown', (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    const buttons = [...shelf.querySelectorAll<HTMLElement>('button')];
+    buttons[(buttons.indexOf(document.activeElement as HTMLElement) + step + buttons.length) % buttons.length]!.focus();
+  });
   document.addEventListener('change', (event) => {
     const target = event.target as HTMLInputElement;
     if (target.matches('[data-follow]')) remember({ follow: target.checked });
@@ -1187,7 +1263,6 @@ function listen(): void {
       remember({ [name]: name === 'level' ? Number(value) : value });
       renderNew();
       find('new').querySelector<HTMLElement>(`[name="${name}"]:checked`)!.focus();
-      if (find('resume').hidden) picture();
     }
   });
   document.addEventListener('input', ({ target }) => {

@@ -38,18 +38,14 @@
 
     <div id="diagram" role="img"></div>
     <section id="menu">
+      <div id="cover" aria-hidden="true"></div>
       <h1>Jaque</h1>
-      <button type="button" id="resume" data-go="resume" hidden><span><b></b><small></small></span><em>Seguir</em></button>
-      <form id="new"></form>
-      <div id="recent"></div>
-      <nav aria-label="Más opciones">
-        <button type="button" data-go="drills">Ejercicios<span id="pending" class="count"></span></button>
-        <button type="button" data-go="openings">Aperturas<span id="due" class="count"></span></button>
-        <button type="button" data-go="endings">Finales</button>
-        <button type="button" data-go="games">Mis partidas</button>
-        <button type="button" data-go="progress">Progreso</button>
-        <button type="button" data-go="settings">Personalización</button>
-      </nav>
+      <div id="panel">
+        <h2 id="title" aria-live="polite"></h2>
+        <div id="offer"></div>
+        <form id="new" hidden></form>
+      </div>
+      <nav id="shelf" aria-label="Menú"></nav>
     </section>
 
     <main id="play">
