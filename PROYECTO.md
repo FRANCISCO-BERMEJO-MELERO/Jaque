@@ -63,11 +63,7 @@ Comprobado:
 - **Reglas:** recuentos de jugadas publicados en seis posiciones, comparación con la biblioteca chess.js en unas 41.000 posiciones y las 3865 líneas del catálogo de aperturas de Lichess.
 - **Aplicación,** en Chrome de escritorio: partidas entre dos, los cinco niveles, retomar tras recargar, repetir, uso sin conexión, dedo simulado y tamaños de 320 a 1920 píxeles.
 
-### Cambios pedidos por Fran
-
-Sin empezar. Al terminar cada uno, se quita de aquí y se corrige lo que diga el resto del documento.
-
-- **Valorar las jugadas:** al practicar y al revisar una partida, cada jugada lleva su valoración y comentarios (sección 6).
+Del bloque 2 está hecha la valoración de las jugadas (sección 6). Faltan los ejercicios y las aperturas.
 
 ## 4. Decisiones técnicas
 
@@ -150,7 +146,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 
 Es preferible que el repaso calle a que corrija mal una jugada buena.
 
-1. Stockfish analiza cada jugada de Fran y la compara con la mejor.
+1. Stockfish analiza cada jugada y la compara con la mejor.
 2. La diferencia se convierte en probabilidad de ganar: `100 / (1 + exp(-0,00368208 × centésimas de peón))`.
 3. Si la caída es de 20 puntos o más, se repite el análisis con cuatro veces más tiempo.
 4. Solo se señala si los dos análisis coinciden. Si no, queda como «dudoso», sin explicación.
@@ -158,17 +154,20 @@ Es preferible que el repaso calle a que corrija mal una jugada buena.
 
 Con 0,4 segundos por análisis, una partida de 40 jugadas tardaría algo más de medio minuto. El resultado se guarda con la partida. En una prueba con 240 jugadas simuladas, sin el paso 3, Stockfish ligero detectó 24 de 35 errores graves y no tachó de grave ninguna de las 151 jugadas buenas. El árbitro fue la versión completa de Stockfish, así que la prueba le favorece.
 
-**Explicaciones con reglas propias [sin confirmar].** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
+**Explicaciones con reglas propias.** Solo motivos que se puedan comprobar en el tablero: pieza sin defensa, mate permitido o desaprovechado, ataque doble, clavada, captura desfavorable y rey expuesto. Si ninguno encaja, se muestra la mejor jugada sin inventar una razón.
 
 **Valoración de cada jugada.** Al practicar y al revisar, cada jugada se valora, también las buenas, y lleva comentarios.
 
-- Categorías: excelente, buena, imprecisión, error y error grave. Los límites entre ellas se fijan midiendo.
-- Al practicar, la valoración sale al momento y se puede apagar.
+- Categorías, según los puntos de probabilidad de ganar que se pierden: excelente (menos de 2), buena (menos de 6), imprecisión (menos de 12), error (menos de 20) y error grave.
+- Permitir un mate en tres jugadas o menos es siempre un error; dejarlo pasar, al menos una imprecisión.
+- Practicar es jugar contra la máquina con el interruptor «Con valoración»: la nota sale al momento y se puede apagar.
 - En las partidas normales solo aparece al revisarlas.
 
 Los errores graves siguen pasando por la comprobación doble de arriba, y ningún comentario da una razón que no se haya comprobado en el tablero.
 
-El reproductor permitirá saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios saldrán de esos mismos errores.
+El reproductor permite saltar entre errores, ver una gráfica de la partida y reintentar la jugada fallada. Los ejercicios saldrán de esos mismos errores.
+
+En 439 jugadas de partidas entre niveles, con Stockfish completo como árbitro, ninguna de las 301 buenas salió como error ni como error grave. De 36 errores graves se señalaron 29 como graves y 6 como errores. Falta la colección de posiciones revisadas a mano.
 
 **Se da por terminado cuando** se señalan como graves menos del 1 % de las jugadas buenas, y cada explicación es cierta en una colección de posiciones revisadas a mano.
 

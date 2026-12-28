@@ -2,11 +2,13 @@
 import { LEVELS, hint, isLevel, rivalMove } from '../engine/rival.ts';
 import type { Level } from '../engine/rival.ts';
 import { Stockfish } from '../engine/stockfish.ts';
-import { createGame, describeResult, openGame, resign, undoCount, updateGame } from '../games/record.ts';
+import { addMark, createGame, describeResult, openGame, resign, undoCount, updateGame } from '../games/record.ts';
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
 import type { Color, Move, PieceType, Square } from '../rules/index.ts';
+import { Reviewer, worstMoves } from '../review/review.ts';
+import type { Mark, Verdict } from '../review/review.ts';
 import type { ArenaName } from '../scene/arenas.ts';
 import { flatSymbols } from '../scene/flat.ts';
 import { Renderer } from '../scene/renderer.ts';
@@ -42,6 +44,8 @@ let replay: number | null = null;
 /** Cambia al jugar, deshacer o salir: lo que estuviera esperando deja de valer. */
 let turn = 0;
 let search: AbortController | null = null;
+/** La valoración en marcha. Va aparte porque la respuesta del rival no la cancela. */
+let judging: AbortController | null = null;
 let since = 0;
 let clue: Move | null = null;
 /** Victorias seguidas de esta sesión entre las mismas dos personas. */
@@ -79,6 +83,13 @@ async function store(): Promise<void> {
 }
 
 function leave(): void {
+  moveOn();
+  judging?.abort();
+  judging = null;
+}
+
+/** Deja de esperar lo que dependía de la posición anterior. */
+function moveOn(): void {
   turn++;
   search?.abort();
   search = null;
@@ -101,6 +112,7 @@ function enter(next: SavedGame, entrance: boolean): void {
   refresh();
   if (entrance) void caption(next.mode === 'duo' ? `${next.names.w} contra ${next.names.b}` : `Nivel ${LEVELS[next.level!].name}`);
   void think();
+  void review();
 }
 
 function begin(options: NewGame): void {
@@ -113,7 +125,7 @@ const canPlay = (): boolean => replay === null && !over() && !isRival(game.posit
 
 async function play(move: Move, dropped = false): Promise<void> {
   if (!saved || over()) return;
-  leave();
+  moveOn();
   const mine = turn;
   const mover = game.position.turn;
   game.play(move);
@@ -122,6 +134,8 @@ async function play(move: Move, dropped = false): Promise<void> {
   since = now;
   void store();
   refresh();
+  // Antes que la respuesta del rival: el motor atiende las peticiones en orden.
+  if (saved.rated && !isRival(mover)) void rate(game.moves.length - 1);
   await stage.play(move, { playable: canPlay(), dropped });
   if (mine !== turn) return;
 
@@ -158,13 +172,14 @@ async function finish(result: Result, mover: Color): Promise<void> {
   if (mine !== turn || !saved) return;
   if (answer === 'rematch') {
     // En la revancha se cambian los colores.
-    begin({ mode: saved.mode, level: saved.level, color: opposite(saved.color), names: { w: saved.names.b, b: saved.names.w } });
+    begin({ mode: saved.mode, level: saved.level, rated: saved.rated, color: opposite(saved.color), names: { w: saved.names.b, b: saved.names.w } });
   } else if (answer === 'menu') home();
   else {
     replay = game.moves.length;
     stage.set(game.position, game.moves.at(-1) ?? null, false);
     void stage.sit(seat());
     refresh();
+    void review();
   }
 }
 
@@ -247,6 +262,128 @@ async function giveUp(kind: 'resign' | 'draw'): Promise<void> {
   await finish(result, game.position.turn);
 }
 
+// Valoración
+
+const VERDICTS: Readonly<Record<Verdict, readonly [name: string, sign: string]>> = {
+  excellent: ['Excelente', '★'], good: ['Buena', '✓'], inaccuracy: ['Imprecisión', '?!'],
+  mistake: ['Error', '?'], blunder: ['Error grave', '??'], doubtful: ['Dudosa', '·'],
+};
+const signHtml = ({ verdict }: Mark): string => `<i class="mark ${verdict}" title="${VERDICTS[verdict][0]}">${VERDICTS[verdict][1]}</i>`;
+
+/** Valora la jugada recién hecha. */
+async function rate(ply: number): Promise<void> {
+  if (!saved) return;
+  const current = new AbortController();
+  judging = current;
+  drawNote();
+  try {
+    const mark = await new Reviewer(engine, game, saved.startFen, current.signal).judge(ply);
+    if (current.signal.aborted) return;
+    saved = addMark(saved, ply, mark);
+    void store();
+  } catch {
+    if (current.signal.aborted) return;
+    say('No se ha podido valorar la jugada');
+  }
+  judging = null;
+  refresh();
+}
+
+/** Valora, una a una, las jugadas de una partida terminada que aún no lo están. */
+async function review(): Promise<void> {
+  if (!saved || replay === null) return;
+  judging?.abort();
+  const current = new AbortController();
+  judging = current;
+  const reviewer = new Reviewer(engine, game, saved.startFen, current.signal);
+  try {
+    for (let ply = 0; ply < game.moves.length; ply++) {
+      if (saved.marks?.[ply]) continue;
+      drawNote();
+      const mark = await reviewer.judge(ply);
+      if (current.signal.aborted) return;
+      saved = addMark(saved, ply, mark);
+      void store();
+      // Solo se añade lo nuevo: rehacer la lista cada medio segundo se comería los toques.
+      find('moves').querySelector(`[data-at="${ply + 1}"]`)?.insertAdjacentHTML('beforeend', signHtml(mark));
+    }
+  } catch {
+    if (current.signal.aborted) return;
+    say('No se ha podido valorar la partida');
+  }
+  judging = null;
+  drawNote();
+}
+
+/** La valoración de la jugada que se ve y, al repasar, la gráfica y los errores que más costaron. */
+function drawNote(): void {
+  if (!saved) return;
+  const { marks = [], rated, color, mode } = saved;
+  const reviewing = replay !== null;
+  const turnOf = (ply: number): Color => game.positions[ply]!.turn;
+  const ply = reviewing ? replay! - 1 : game.moves.findLastIndex((_, i) => !isRival(turnOf(i)));
+  const mark = marks[ply];
+  const box = find('note');
+  box.hidden = !(reviewing ? game.moves.length > 0 : rated);
+  document.body.classList.toggle('noted', !box.hidden);
+  if (box.hidden) return;
+
+  const nameOf = (at: number): string => `${Math.floor(at / 2) + 1}${at % 2 ? '…' : '.'} ${game.notation('es')[at]}`;
+  const parts: string[] = [];
+  if (mark) {
+    parts.push(`<h3 class="${mark.verdict}">${signHtml(mark)}<span>${VERDICTS[mark.verdict][0]}</span><small>${nameOf(ply)}</small></h3><p>${mark.comment}</p>`);
+  } else if (ply < 0) parts.push(`<p>${reviewing ? 'Avanza para ver la valoración de cada jugada.' : 'Aquí saldrá la valoración de cada jugada tuya.'}</p>`);
+  else parts.push(`<p>${judging ? 'Valorando la jugada…' : 'Esta jugada está sin valorar.'}</p>`);
+
+  const buttons: string[] = [];
+  if (!reviewing) buttons.push('<button type="button" data-go="unrate">Dejar de valorar</button>');
+  else {
+    const failed = mark && (mark.verdict === 'inaccuracy' || mark.verdict === 'mistake' || mark.verdict === 'blunder');
+    if (failed && mode === 'rival' && turnOf(ply) === color) buttons.push('<button type="button" data-go="retry">Reintentar</button>');
+    if (!judging) {
+      const worst = worstMoves(marks, turnOf, mode === 'duo' ? null : color);
+      if (worst.length > 0) parts.push(`<p class="worst"><span>Lo que más costó:</span> ${worst.map((at) => `<button type="button" data-at="${at + 1}" ${at === ply ? 'aria-current="true"' : ''}>${nameOf(at)}</button>`).join('')}</p>`);
+      else if (marks.length > 0 && marks.every(Boolean)) parts.push('<p class="worst">Sin errores que destacar.</p>');
+    }
+  }
+  if (buttons.length > 0) parts.push(`<div>${buttons.join('')}</div>`);
+  const html = parts.join('');
+  const verdict = find('verdict');
+  if (verdict.dataset.html !== html) {
+    verdict.dataset.html = html;
+    verdict.innerHTML = html;
+  }
+
+  const chart = find('chart');
+  chart.hidden = !reviewing;
+  if (!reviewing) return;
+  const count = game.moves.length;
+  const done = marks.filter(Boolean).length;
+  const known = marks.flatMap((one, i) => (one ? [{ x: (i + 1) / count * 100, ...one }] : []));
+  const area = known.length ? `<path d="M0 100V50${known.map(({ x, chance }) => `L${x} ${100 - chance}`).join('')}V100Z" />` : '';
+  const faults = known.filter(({ verdict: kind }) => kind === 'mistake' || kind === 'blunder').map(({ x, verdict: kind }) => `<line class="${kind}" x1="${x}" x2="${x}" y1="0" y2="100" />`).join('');
+  const here = replay! / count * 100;
+  chart.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${area}<line class="half" x1="0" x2="100" y1="50" y2="50" />${faults}<line class="here" x1="${here}" x2="${here}" y1="0" y2="100" /></svg>${judging ? `<small>Valorando ${done + 1} de ${count}</small>` : ''}`;
+  chart.ariaLabel = mark ? `Las blancas tienen un ${mark.chance} % de probabilidad de ganar` : 'Gráfica de la partida';
+}
+
+/** Vuelve a la posición de la jugada fallada para jugar otra, con valoración. */
+function retry(): void {
+  if (!saved || !replay) return;
+  const { mode, color, level, names } = saved;
+  begin({ mode, color, level, names, rated: true, startFen: formatFen(game.positions[replay - 1]!) });
+}
+
+function unrate(): void {
+  if (!saved) return;
+  judging?.abort();
+  judging = null;
+  saved = { ...saved, rated: false };
+  remember({ rated: false });
+  void store();
+  refresh();
+}
+
 // Repetición
 
 let playing = 0;
@@ -282,8 +419,8 @@ function stop(): void {
 function branch(): void {
   if (!saved || replay === null) return;
   const position = game.positions[replay]!;
-  const { mode, color, level, names } = saved;
-  begin({ mode, color, level, names, startFen: formatFen(position) });
+  const { mode, color, level, names, rated } = saved;
+  begin({ mode, color, level, names, rated, startFen: formatFen(position) });
 }
 
 // Marcador y controles
@@ -307,7 +444,8 @@ function refresh(): void {
   plate('near', near);
   const at = replay ?? game.moves.length;
   find('moves').innerHTML = game.notation('es').map((text, index) =>
-    `${index % 2 === 0 ? `<span>${index / 2 + 1}.</span>` : ''}<button type="button" data-at="${index + 1}" ${replay === null ? 'disabled' : ''} ${index + 1 === at ? 'aria-current="true"' : ''}>${text}</button>`).join('');
+    `${index % 2 === 0 ? `<span>${index / 2 + 1}.</span>` : ''}<button type="button" data-at="${index + 1}" ${replay === null ? 'disabled' : ''} ${index + 1 === at ? 'aria-current="true"' : ''}>${text}${saved!.marks?.[index] ? signHtml(saved!.marks[index]) : ''}</button>`).join('');
+  drawNote();
   const { status } = game;
   find('status').textContent = saved.result ? (({ title, detail }) => `${title} ${detail}`)(describeResult(saved.result, saved.names))
     : `${status.kind === 'playing' && status.check ? 'Jaque. ' : ''}Juegan ${SIDES[game.position.turn]}`;
@@ -508,13 +646,14 @@ function renderNew(): void {
     `<label><input type="radio" name="${name}" value="${value}" ${on ? 'checked' : ''} />${body}</label>`;
   const player = (color: Color, name: string, value: string): string =>
     `<label>${squareHtml('k', color)}<span class="unseen">Nombre de las ${SIDES[color]}</span><input name="${name}" maxlength="20" autocomplete="off" placeholder="${capital(SIDES[color])}" value="${escape(value)}" /></label>`;
-  const { mode, side, level } = settings;
+  const { mode, side, level, rated } = settings;
   const kings = `<span class="square both">${figureHtml('k', 'w')}${figureHtml('k', 'b')}</span>`;
   find('new').innerHTML = `<h2>Partida nueva</h2>
     <fieldset class="modes"><legend class="unseen">Contra quién</legend>${radio('mode', 'rival', mode === 'rival', 'Contra la máquina')}${radio('mode', 'duo', mode === 'duo', 'Dos jugadores')}</fieldset>
     ${mode === 'rival' ? `<fieldset class="levels"><legend class="unseen">Nivel</legend>${levels.map((one) => radio('level', one, one === level, `${figureHtml(LEVEL_PIECES[one], 'b')}<b>${LEVELS[one].name}</b>`)).join('')}</fieldset>
     <p id="foe" aria-live="polite"><b>${LEVELS[level as Level].name}. </b>${LEVELS[level as Level].description}</p>
-    <fieldset class="sides"><legend class="unseen">Tus figuras</legend>${radio('side', 'w', side === 'w', `${squareHtml('k', 'w')}Blancas`)}${radio('side', 'b', side === 'b', `${squareHtml('k', 'b')}Negras`)}${radio('side', 'random', side === 'random', `${kings}Al azar`)}</fieldset>`
+    <fieldset class="sides"><legend class="unseen">Tus figuras</legend>${radio('side', 'w', side === 'w', `${squareHtml('k', 'w')}Blancas`)}${radio('side', 'b', side === 'b', `${squareHtml('k', 'b')}Negras`)}${radio('side', 'random', side === 'random', `${kings}Al azar`)}</fieldset>
+    <label class="switch"><input type="checkbox" role="switch" data-rated ${rated ? 'checked' : ''} /><span>Con valoración<small>Cada jugada tuya recibe su nota al momento</small></span></label>`
     : `<div class="players">${player('w', 'white', settings.white)}${player('b', 'black', settings.black)}<button type="button" data-go="swap" aria-label="Cambiar los colores">${iconHtml('swap')}</button></div>
     <p>Os turnáis en este dispositivo, y la cámara cambia de lado en cada jugada.</p>`}
     <button class="primary">Jugar</button>`;
@@ -611,7 +750,7 @@ function listen(): void {
       if (document.body.classList.toggle('playing')) void autoplay();
       else stop();
     },
-    branch,
+    branch, retry, unrate,
     swap: () => {
       const [white, black] = ['white', 'black'].map((name) => find('new').querySelector<HTMLInputElement>(`[name="${name}"]`)!);
       [white!.value, black!.value] = [black!.value, white!.value];
@@ -619,6 +758,12 @@ function listen(): void {
   };
   document.addEventListener('click', (event) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-tab],[data-set]');
+    const chart = (event.target as HTMLElement).closest('#chart');
+    if (chart && replay !== null) {
+      const { left, width } = chart.getBoundingClientRect();
+      stop();
+      void seek(Math.round((event.clientX - left) / width * game.moves.length));
+    }
     if (!target) return;
     const { go, at, open, delete: gone, tab: nextTab, set } = target.dataset;
     if (go) actions[go]?.();
@@ -647,6 +792,7 @@ function listen(): void {
   document.addEventListener('change', (event) => {
     const target = event.target as HTMLInputElement;
     if (target.matches('[data-follow]')) remember({ follow: target.checked });
+    else if (target.matches('[data-rated]')) remember({ rated: target.checked });
     else if (target.form?.id === 'new' && target.type === 'radio') {
       const { name, value } = target;
       keepNames();
@@ -678,7 +824,7 @@ function listen(): void {
       const { level, side } = settings;
       if (!isLevel(level)) return;
       const color: Color = side === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
-      begin({ mode: 'rival', color, level, names: { [color]: 'Tú', [opposite(color)]: 'Stockfish' } as Record<Color, string> });
+      begin({ mode: 'rival', color, level, rated: settings.rated, names: { [color]: 'Tú', [opposite(color)]: 'Stockfish' } as Record<Color, string> });
     }
   });
   document.addEventListener('keydown', (event) => {

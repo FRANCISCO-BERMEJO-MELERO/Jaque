@@ -1,6 +1,7 @@
 import type { Level } from '../engine/rival.ts';
 import { Game, START_FEN, opposite } from '../rules/index.ts';
 import type { Color, DrawReason } from '../rules/index.ts';
+import type { Mark } from '../review/review.ts';
 
 export interface Result {
   /** null si son tablas. */
@@ -22,9 +23,13 @@ export interface SavedGame {
   /** Milisegundos que costó cada jugada. */
   readonly times: readonly number[];
   readonly result: Result | null;
+  /** Se juega para practicar: cada jugada se valora al momento. */
+  readonly rated?: boolean | undefined;
+  /** La valoración de cada jugada; null donde aún no la hay. */
+  readonly marks?: readonly (Mark | null)[];
 }
 
-export type NewGame = Pick<SavedGame, 'mode' | 'color' | 'level' | 'names'> & { readonly startFen?: string };
+export type NewGame = Pick<SavedGame, 'mode' | 'color' | 'level' | 'names' | 'rated'> & { readonly startFen?: string };
 
 // crypto.randomUUID no existe al abrir la web por wifi sin HTTPS, que es como se prueba en el móvil.
 const newId = (): string => [...crypto.getRandomValues(new Uint32Array(4))].map((part) => part.toString(36)).join('');
@@ -47,8 +52,12 @@ export const resign = (loser: Color): Result => ({ winner: opposite(loser), reas
 export function updateGame(saved: SavedGame, game: Game, spent?: number): SavedGame {
   const moves = game.notation('en');
   const times = [...saved.times, ...(spent === undefined ? [] : [Math.round(spent)])].slice(0, moves.length);
-  return { ...saved, moves, times, result: resultOf(game) };
+  return { ...saved, moves, times, result: resultOf(game), ...(saved.marks && { marks: saved.marks.slice(0, moves.length) }) };
 }
+
+/** Anota la valoración de una jugada, contando desde 0. */
+export const addMark = (saved: SavedGame, ply: number, mark: Mark): SavedGame =>
+  ({ ...saved, marks: saved.moves.map((_, i) => (i === ply ? mark : saved.marks?.[i] ?? null)) });
 
 /**
  * Cuántas jugadas hay que retirar para volver a mover. En una partida entre dos es la última;

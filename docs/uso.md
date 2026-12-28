@@ -37,6 +37,21 @@ Al acabar entre dos aparece el marcador de la sesión. La **revancha** cambia lo
 
 No hay reloj de ajedrez.
 
+## Con valoración
+
+Actívala en el menú antes de empezar contra la máquina. Cada jugada tuya recibe su nota al momento, con un comentario. Se apaga con **Dejar de valorar**.
+
+| Signo | Nota |
+| --- | --- |
+| ★ | Excelente |
+| ✓ | Buena |
+| ?! | Imprecisión |
+| ? | Error |
+| ?? | Error grave |
+| · | Dudosa: dos análisis no coinciden y no se valora |
+
+El comentario solo da un motivo cuando se ve en el tablero, como una pieza sin defensa o un ataque doble. Si no, dice qué jugada era mejor. Con **Deshacer** puedes probar otra.
+
 ## La cámara
 
 | Opción | Qué hace |
@@ -54,6 +69,12 @@ Se guardan en cada jugada. En el ordenador, al señalar una se ve en el diagrama
 - Con los botones, tocando una jugada de la lista, o con las flechas izquierda y derecha, Inicio y Fin.
 - **Reproducir** la pasa entera, con los efectos y los planos.
 - **Jugar desde aquí** empieza otra partida desde esa posición. La original no cambia.
+
+Al abrir una terminada se valoran solas todas sus jugadas, también las de una partida jugada sin valoración. El resultado se guarda, así que la próxima vez sale al instante.
+
+- **Lo que más costó** lleva a tus errores principales, tres como mucho.
+- **La gráfica** muestra quién iba mejor: cuanto más claro, mejor para las blancas. Tócala para ir a ese momento.
+- **Reintentar** vuelve a la posición de una jugada fallada tuya y abre una partida nueva con valoración.
 
 Las partidas están en el navegador de cada dispositivo: no pasan del móvil al ordenador, y se pierden si se borran los datos del sitio. En Safari también pueden borrarse tras siete días de navegación sin abrir la web.
 
