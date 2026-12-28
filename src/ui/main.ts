@@ -6,7 +6,7 @@ import { addMark, createGame, describeResult, openGame, resign, undoCount, updat
 import type { NewGame, Result, SavedGame } from '../games/record.ts';
 import { progressOf } from '../games/progress.ts';
 import { deleteGame, listGames, saveGame } from '../games/store.ts';
-import { addLines, answerLine, dayOf, dueLines, lineKey, loadStudy, mergeStudy, passEnding, removeLine, saveStudy } from '../games/study.ts';
+import { addLines, answerLine, dayOf, dueLines, lineKey, loadStudy, mergeStudy, passEnding, removeLine, saveStudy, toggleLearned } from '../games/study.ts';
 import type { Study } from '../games/study.ts';
 import { allToPgn, merge, readBackup, toBackup, toPgn } from '../games/transfer.ts';
 import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from '../rules/index.ts';
@@ -1115,7 +1115,7 @@ function listen(): void {
     },
   };
   document.addEventListener('click', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-pitfall],[data-forget],[data-ending]');
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-go],[data-at],[data-open],[data-delete],[data-export],button[data-half],[data-set],[data-act],[data-next],[data-step],[data-line],[data-first],[data-sound],[data-practice],[data-sheet],[data-sheet-line],[data-family],[data-part],[data-learned],[data-tick],[data-pitfall],[data-forget],[data-ending]');
     const chart = (event.target as HTMLElement).closest('#chart');
     if (chart && replay !== null) {
       const { left, width } = chart.getBoundingClientRect();
@@ -1137,6 +1137,16 @@ function listen(): void {
       learn(removeLine(study, forget));
       renderBook();
       find('book').querySelector('details')?.setAttribute('open', '');
+    }
+    const { tick } = target.dataset;
+    if (tick) {
+      learn(toggleLearned(study, tick));
+      // Solo la lista: el sitio, el tablero y la fila de jugadas se quedan como estaban.
+      const [top, along] = [body().scrollTop, find('book').querySelector('.next')?.scrollLeft ?? 0];
+      find('book').innerHTML = bookHtml(catalog!, study);
+      body().scrollTop = top;
+      find('book').querySelector('.next')?.scrollTo(along, 0);
+      find('book').querySelector<HTMLElement>(`[data-tick="${tick}"]`)?.focus({ preventScroll: true });
     }
     if (act) void lesson?.act(act);
     if (go) actions[go]?.();

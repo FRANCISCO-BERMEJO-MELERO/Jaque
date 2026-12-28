@@ -19,9 +19,11 @@ export interface Study {
   readonly lines: readonly StudyLine[];
   /** Los finales superados, con las jugadas de la mejor vez. */
   readonly endings: Readonly<Record<string, number>>;
+  /** Lo que se ha marcado como aprendido en «Aperturas», con las claves de `learnedKey`. */
+  readonly learned: readonly string[];
 }
 
-export const EMPTY: Study = { lines: [], endings: {} };
+export const EMPTY: Study = { lines: [], endings: {}, learned: [] };
 /** Días hasta el repaso siguiente. */
 export const DELAYS = [1, 3, 7, 21] as const;
 
@@ -55,10 +57,15 @@ export function answerLine(study: Study, key: string, right: boolean, today: str
 export const passEnding = (study: Study, id: string, moves: number): Study =>
   ({ ...study, endings: { ...study.endings, [id]: Math.min(moves, study.endings[id] ?? Infinity) } });
 
+/** Se identifica por sus jugadas y no por el nombre, que cambia si se mejora la traducción. */
+export const learnedKey = (kind: 'family' | 'variant' | 'line', moves: readonly string[]): string => `${kind} ${moves.join(' ')}`;
+export const toggleLearned = (study: Study, key: string): Study =>
+  ({ ...study, learned: study.learned.includes(key) ? study.learned.filter((one) => one !== key) : [...study.learned, key] });
+
 /** Lee lo guardado o lo importado y descarta lo que no se entienda. */
 export function readStudy(value: unknown): Study {
   if (typeof value !== 'object' || value === null) return EMPTY;
-  const { lines, endings } = value as Record<string, unknown>;
+  const { lines, endings, learned } = value as Record<string, unknown>;
   const isDay = (day: unknown): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day);
   const read = new Map<string, StudyLine>();
   for (const one of Array.isArray(lines) ? lines : []) {
@@ -72,7 +79,8 @@ export function readStudy(value: unknown): Study {
     } catch { /* Una línea imposible se descarta. */ }
   }
   const passed = Object.entries(typeof endings === 'object' && endings !== null ? endings : {}).filter(([id, moves]) => /^[a-z-]{1,20}$/.test(id) && Number.isInteger(moves) && moves > 0);
-  return { lines: [...read.values()], endings: Object.fromEntries(passed) as Record<string, number> };
+  const marks = (Array.isArray(learned) ? learned : []).filter((key): key is string => typeof key === 'string' && /^(family|variant|line)( [\w+#=-]{2,7})+$/.test(key));
+  return { lines: [...read.values()], endings: Object.fromEntries(passed) as Record<string, number>, learned: [...new Set(marks)] };
 }
 
 /** Junta lo estudiado en dos dispositivos. */
@@ -82,7 +90,7 @@ export function mergeStudy(mine: Study, theirs: Study): Study {
     const old = lines.get(lineKey(one));
     if (!old || one.seen > old.seen) lines.set(lineKey(one), one);
   }
-  return Object.entries(theirs.endings).reduce<Study>((study, [id, moves]) => passEnding(study, id, moves), { ...mine, lines: [...lines.values()] });
+  return Object.entries(theirs.endings).reduce<Study>((study, [id, moves]) => passEnding(study, id, moves), { ...mine, lines: [...lines.values()], learned: [...new Set([...mine.learned, ...theirs.learned])] });
 }
 
 const MEMORY = 'jaque-estudio';

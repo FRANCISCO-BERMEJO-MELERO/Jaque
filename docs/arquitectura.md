@@ -63,11 +63,11 @@ Cada nivel, en `LEVELS`, tiene tres ajustes:
 
 En las ocho primeras medias jugadas también el nivel máximo varía un poco, para no repetir siempre la misma partida.
 
-**Estudio.** `study.ts` guarda en `localStorage`, con la clave `jaque-estudio`, las líneas del repaso y los finales superados. Los días son textos como «2026-01-31», en la hora local, y se comparan como textos. `DELAYS` son los plazos.
+**Estudio.** `study.ts` guarda en `localStorage`, con la clave `jaque-estudio`, las líneas del repaso, los finales superados y lo marcado como aprendido, que se identifica por sus jugadas (`learnedKey`) para que no dependa de la traducción del nombre. Los días son textos como «2026-01-31», en la hora local, y se comparan como textos. `DELAYS` son los plazos.
 
 **Progreso.** `progress.ts` cuenta resultados y errores a partir de las partidas. Solo entran las jugadas contra la máquina desde la posición inicial y, para los errores, las valoradas enteras con diez jugadas propias o más.
 
-**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Lo estudiado viaja en la misma copia y lo junta `mergeStudy`: de cada línea queda la repasada más recientemente. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
+**Copias.** `transfer.ts` escribe el PGN y la copia en JSON, y la lee. `readBackup` no se fía del fichero: solo copia los campos que conoce y descarta las partidas que no se pueden repetir. `merge` junta las listas por `id`: si una partida está en las dos, manda la que llegó más lejos y se conservan sus valoraciones y ejercicios. Lo estudiado viaja en la misma copia y lo junta `mergeStudy`: de cada línea queda la repasada más recientemente, y lo aprendido en cualquiera de los dos cuenta como aprendido. Un campo nuevo de `SavedGame` hay que añadirlo a `readGame`, o se perderá al importar.
 
 ## Valoración: `src/review/`
 

@@ -1,4 +1,4 @@
-import { DELAYS, dayOf, dueLines, lineKey } from '../games/study.ts';
+import { DELAYS, dayOf, dueLines, learnedKey, lineKey } from '../games/study.ts';
 import type { Study, StudyLine } from '../games/study.ts';
 import { common, doubtfulFor, group, parts, shortest } from '../openings/catalog.ts';
 import type { Catalog, Family, Opening } from '../openings/catalog.ts';
@@ -26,9 +26,11 @@ interface View {
   family: string | null;
   /** Lo que se ve de la ficha. */
   part: Part;
+  /** Si el índice enseña solo lo aprendido, solo lo que falta o todo. */
+  learned: '' | 'yes' | 'no';
 }
 /** Lo que se está mirando en «Aperturas». */
-export const view: View = { line: [], ply: 0, query: '', first: '', sound: false, sheet: null, reading: false, pitfall: null, family: null, part: 'idea' };
+export const view: View = { line: [], ply: 0, query: '', first: '', sound: false, sheet: null, reading: false, pitfall: null, family: null, part: 'idea', learned: '' };
 export const viewed = (): Game => Game.replay(view.line.slice(0, view.ply));
 
 const LIMIT = 200;
@@ -43,6 +45,10 @@ const capital = (text: string): string => text[0]!.toUpperCase() + text.slice(1)
 /** Una fila de cualquier lista: el nombre, grande, y como mucho un dato a la derecha. */
 const row = (attribute: string, title: string, aside: string | number = ''): string =>
   `<button type="button" class="row" ${attribute}><b>${title}</b>${aside === '' ? '' : `<small>${aside}</small>`}</button>`;
+/** La casilla de «aprendida». */
+const tick = (study: Study, key: string, name: string, text = ''): string =>
+  `<button type="button" class="tick" data-tick="${key}" aria-pressed="${study.learned.includes(key)}" aria-label="Aprendida: ${name}">${text}</button>`;
+const entry = (inner: string, box: string): string => `<div class="entry">${inner}${box}</div>`;
 const press = (attribute: string, text: string, on: boolean): string => `<button type="button" ${attribute} aria-pressed="${on}">${text}</button>`;
 const sheetMoves = ({ lines }: Sheet): readonly string[] => common(lines.map(({ moves }) => moves.split(' ')));
 
@@ -57,7 +63,7 @@ export function lineName(catalog: Catalog, { moves }: Pick<StudyLine, 'moves'>):
 }
 
 /** Cambia lo que se mira según el botón pulsado. Devuelve false si el botón no es de esta pantalla. */
-export function browse(catalog: Catalog, { next, step, line, first, sound, sheet, sheetLine, pitfall, family, part }: DOMStringMap): boolean {
+export function browse(catalog: Catalog, { next, step, line, first, sound, sheet, sheetLine, pitfall, family, part, learned }: DOMStringMap): boolean {
   const open = (moves: readonly string[], change: Partial<View>): void => {
     Object.assign(view, { line: moves, ply: moves.length, query: '', reading: false, pitfall: null, family: null, ...change });
   };
@@ -84,6 +90,7 @@ export function browse(catalog: Catalog, { next, step, line, first, sound, sheet
     const found = view.sheet!.pitfalls[Number(pitfall)]!;
     open(found.moves.split(' '), { sheet: view.sheet, pitfall: found });
   } else if (first !== undefined) view.first = first;
+  else if (learned !== undefined) view.learned = view.learned === learned ? '' : learned as View['learned'];
   else if (sound !== undefined) view.sound = !view.sound;
   else return false;
   return true;
@@ -97,22 +104,25 @@ export const frameHtml = (): string => `<input id="search" type="search" autocom
   <div id="book"></div>`;
 
 export const bookHtml = (catalog: Catalog, study: Study): string => (view.query.trim() ? resultsHtml(catalog)
-  : view.reading ? sheetHtml(view.sheet!, study) : atIndex() ? recallHtml(catalog, study) + indexHtml(catalog) : placeHtml(catalog));
+  : view.reading ? sheetHtml(view.sheet!, study) : atIndex() ? recallHtml(catalog, study) + indexHtml(catalog, study) : placeHtml(catalog, study));
 
 const filtersHtml = (last: string): string => `<div class="filters">${[['', 'Todas'], ['e4', '1. e4'], ['d4', '1. d4'], ['other', 'Otras']].map(([value, text]) => press(`data-first="${value}"`, text!, view.first === value)).join('')}${last}</div>`;
 
 /** «Defensa siciliana» se busca por la «s»: el tipo va aparte. Con «de» o «del» detrás, el nombre no se entiende sin él. */
-function familyRow({ name, lines }: Family): string {
+function familyRow(study: Study, { name, lines, start }: Family): string {
   const [, kind = '', rest = name] = /^(Apertura|Defensa) (?!del? )(.*)$/.exec(name) ?? [];
-  return row(`data-family="${name}"`, `${capital(rest)}${kind ? ` <span>${kind.toLowerCase()}</span>` : ''}`, lines.length);
+  return entry(row(`data-family="${name}"`, `${capital(rest)}${kind ? ` <span>${kind.toLowerCase()}</span>` : ''}`, lines.length), tick(study, learnedKey('family', start), name));
 }
 
 /** Todas las aperturas del catálogo. */
-function indexHtml(catalog: Catalog): string {
+function indexHtml(catalog: Catalog, study: Study): string {
   const filters = filtersHtml(press('data-first="sheets"', 'Con ficha', view.first === 'sheets'));
   if (view.first === 'sheets') return `${filters}<div class="list">${SHEETS.map(({ id, title, color }) => row(`data-sheet="${id}"`, title, `con ${SIDES[color]}`)).join('')}</div>`;
-  const shown = catalog.families.filter(({ start }) => !view.first || (view.first === 'other' ? !['e4', 'd4'].includes(start[0]!) : start[0] === view.first));
-  return `${filters}<p class="count">${shown.length} aperturas y, a la derecha, sus líneas</p><div class="list">${shown.map(familyRow).join('')}</div>`;
+  const all = catalog.families.filter(({ start }) => !view.first || (view.first === 'other' ? !['e4', 'd4'].includes(start[0]!) : start[0] === view.first));
+  const known = all.filter(({ start }) => study.learned.includes(learnedKey('family', start)));
+  const shown = view.learned === 'yes' ? known : view.learned === 'no' ? all.filter((one) => !known.includes(one)) : all;
+  return `${filters}<div class="tally"><p>${known.length} de ${all.length} aprendidas</p>${press('data-learned="no"', 'Pendientes', view.learned === 'no')}${press('data-learned="yes"', 'Aprendidas', view.learned === 'yes')}</div>
+    ${shown.length > 0 ? `<div class="list">${shown.map((one) => familyRow(study, one)).join('')}</div>` : `<p class="count">${view.learned === 'yes' ? 'Marca la casilla de una apertura cuando la hayas aprendido' : 'No queda ninguna pendiente'}</p>`}`;
 }
 
 function resultsHtml(catalog: Catalog): string {
@@ -154,7 +164,7 @@ function sheetHtml(sheet: Sheet, study: Study): string {
 /** El camino de vuelta: siempre al índice y, si se está más dentro, a la familia o a la ficha. */
 const crumbs = (...inner: string[]): string => `<nav class="crumbs" aria-label="Dónde estás">${['<button type="button" data-step="0">Todas</button>', ...inner].join('')}</nav>`;
 
-function placeHtml(catalog: Catalog): string {
+function placeHtml(catalog: Catalog, study: Study): string {
   const { line, ply, sheet, pitfall } = view;
   const game = viewed();
   const here = catalog.at(game.position);
@@ -170,30 +180,37 @@ function placeHtml(catalog: Catalog): string {
   }).join('');
   const back = sheet ? [`<button type="button" data-sheet="${sheet.id}">${sheet.title}</button>`] : family && variant ? [`<button type="button" data-family="${family.name}">${family.name}</button>`] : [];
   const title = pitfall?.name ?? (variant ? capital(variant) : family?.name ?? 'Sin nombre');
-  const head = `${crumbs(...back)}<h3 tabindex="-1">${title}</h3>${!pitfall && variant && place?.rest ? `<p class="lead">${capital(place.rest)}</p>` : ''}${here && !pitfall ? doubt(here) : ''}<div class="steps">${steps}</div>`;
+  const learned = !sheet && family && tick(study, variant ? learnedKey('variant', shortest(ofVariant(family, variant)).moves) : learnedKey('family', family.start), title, 'Aprendida');
+  const head = `${crumbs(...back)}<h3 tabindex="-1">${title}</h3>${learned || ''}${!pitfall && variant && place?.rest ? `<p class="lead">${capital(place.rest)}</p>` : ''}${here && !pitfall ? doubt(here) : ''}<div class="steps">${steps}</div>`;
   if (pitfall) return `${head}<p class="prose lead">Se equivocan las ${SIDES[pitfall.side]}. ${pitfall.why}</p>`;
   const next = catalog.continuations(game.position);
   return `${head}
     <h4>Practicar con</h4><div class="practice"><button type="button" data-practice="w">Blancas</button><button type="button" data-practice="b">Negras</button>${own && !sheet ? `<button type="button" class="link" data-sheet="${own.id}">Idea y planes</button>` : ''}</div>
     ${next.length > 0 ? `<h4>Siguiente jugada</h4><div class="next">${next.map(({ move, san, opening, towards }) => `<button type="button" data-next="${move.from} ${move.to} ${move.promotion ?? ''}" title="${opening?.name ?? `Hacia ${towards.name}`}">${san}</button>`).join('')}</div>` : ''}
-    ${family && !sheet ? variantsHtml(catalog, family, variant, known) : ''}`;
+    ${family && !sheet ? variantsHtml(catalog, study, family, variant, known) : ''}`;
 }
 
+const ofVariant = (family: Family, variant: string): readonly Opening[] => family.lines.filter(({ name }) => parts(name).variant === variant);
+
 /** Las variantes de una familia o, dentro de una variante, sus líneas. */
-function variantsHtml(catalog: Catalog, family: Family, variant: string, current: Opening | undefined): string {
+function variantsHtml(catalog: Catalog, study: Study, family: Family, variant: string, current: Opening | undefined): string {
   const index = (one: Opening): string => `data-line="${catalog.openings.indexOf(one)}"`;
+  const heading = (keys: readonly string[], single: string, many: string): string => {
+    const known = keys.filter((key) => study.learned.includes(key)).length;
+    return `<h4>${keys.length === 1 ? single : `${keys.length} ${many}`}${known > 0 ? `, ${known} ${known === 1 ? 'aprendida' : 'aprendidas'}` : ''}</h4>`;
+  };
   if (!variant) {
     const groups = [...group(family.lines.filter(({ name }) => parts(name).variant), ({ name }) => parts(name).variant)].sort(([, a], [, b]) => b.length - a.length);
-    return groups.length === 0 ? '' : `<h4>${groups.length === 1 ? 'Una variante' : `${groups.length} variantes`}</h4><div class="list">${groups.map(([name, lines]) =>
-      row(index(shortest(lines)), capital(name), lines.length)).join('')}</div>`;
+    return groups.length === 0 ? '' : `${heading(groups.map(([, lines]) => learnedKey('variant', shortest(lines).moves)), 'Una variante', 'variantes')}<div class="list">${groups.map(([name, lines]) =>
+      entry(row(index(shortest(lines)), capital(name), lines.length), tick(study, learnedKey('variant', shortest(lines).moves), capital(name)))).join('')}</div>`;
   }
-  const lines = family.lines.filter(({ name }) => parts(name).variant === variant).sort((a, b) => a.moves.length - b.moves.length);
+  const lines = [...ofVariant(family, variant)].sort((a, b) => a.moves.length - b.moves.length);
   if (lines.length < 2) return '';
   const names = lines.map(({ name }) => parts(name).rest);
-  return `<h4>${lines.length} líneas</h4><div class="list">${lines.map((one, i) => {
+  return `${heading(lines.map(({ moves }) => learnedKey('line', moves)), 'Una línea', 'líneas')}<div class="list">${lines.map((one, i) => {
     const name = names[i] ? capital(names[i]) : 'Línea principal';
     // Hay nombres repetidos: solo entonces hacen falta las jugadas para distinguirlos.
     const twin = names.indexOf(names[i]!) !== names.lastIndexOf(names[i]!);
-    return row(`${index(one)}${one === current ? ' aria-current="true"' : ''}`, `${name}${twin ? `<span class="moves">${spanish(one.moves)}</span>` : ''}`);
+    return entry(row(`${index(one)}${one === current ? ' aria-current="true"' : ''}`, `${name}${twin ? `<span class="moves">${spanish(one.moves)}</span>` : ''}`), tick(study, learnedKey('line', one.moves), name));
   }).join('')}</div>`;
 }
