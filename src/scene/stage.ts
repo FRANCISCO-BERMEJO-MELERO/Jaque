@@ -23,7 +23,7 @@ export interface Extra { readonly kind: string; readonly color: Color; readonly 
 export interface Spot { readonly x: number; readonly y: number; readonly cell: number }
 export interface PlayOptions { readonly playable: boolean; readonly dropped?: boolean; /** Sin planos de cine, aunque estén activados. */ readonly plain?: boolean }
 
-const PITCH = { seat: 1.1, top: 1.42, close: 0.52 } as const;
+const PITCH = { seat: 1.1, top: Math.PI / 2, close: 0.52 } as const;
 
 /** Qué se marca en cada casilla; los números los entiende el shader. */
 const MARK = { last: 1, target: 2, selected: 3, capture: 4, check: 5 } as const;
@@ -685,7 +685,7 @@ export class Stage {
 
   /** La figura propia que se ve bajo el puntero, aunque asome sobre la casilla de detrás. */
   #figureUnder(event: PointerEvent): Square | null {
-    // Desde arriba cada figura se dibuja dentro de su casilla.
+    // Desde arriba cada figura es plana y no se sale de su casilla.
     if (this.#top) return this.#squareUnder(event);
     const { from, to } = this.renderer.ray(event.clientX, event.clientY);
     let found: { square: Square; far: number } | null = null;

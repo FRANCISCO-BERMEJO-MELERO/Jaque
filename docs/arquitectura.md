@@ -78,6 +78,7 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 - **`renderer.ts`** y **`shaders.ts`**, el dibujado en WebGL 2.
 - **`arenas.ts`**, los escenarios y los juegos de losetas, figuras y luces. **`props.ts`** tiene los objetos de decorado y **`builder.ts`**, las formas con las que se hacen.
+- **`flat.ts`**, los dibujos de las figuras planas.
 - **`effects.ts`**, los nombres de los efectos y de los modos de cámara.
 - **`origins.ts`**, de dónde sale cada figura entre dos posiciones. Compara posiciones y no jugadas, así que sirve también para deshacer.
 
@@ -89,7 +90,9 @@ En las ocho primeras medias jugadas también el nivel máximo varía un poco, pa
 
 - Un contorno, oscuro en las blancas y claro en las negras (`INK`). Es la misma malla algo más grande, de la que solo se dibuja la cara de atrás. La figura elegida lo lleva dorado. Va empujado un poco hacia el fondo (`polygonOffset`) para que no asome a puntos por los pliegues.
 - La inclinación de la cámara, `PITCH.seat`, y la altura de las figuras. Van juntas: el rey y la dama no deben llegar a los peones de delante en la posición inicial.
-- `#stand` recuesta las figuras hacia el fondo según sube la cámara: un poco desde el asiento y del todo desde arriba. Así enseñan el perfil y no la coronilla. Solo cambia el dibujo: `Stage` no lo sabe.
+- `#stand` recuesta un poco las figuras hacia el fondo cuando la cámara está alta. Así enseñan el perfil y no la coronilla. Solo cambia el dibujo: `Stage` no lo sabe.
+
+Desde arriba no hay figuras 3D: `#drawFlats` pinta las planas de `flat.ts` encima de la imagen final, con toda la resolución. `Stage` tampoco lo sabe, así que se mueven con las mismas animaciones. El caballo del icono, `public/icon.png`, es el de `flat.ts`.
 
 **Dos relojes.** `#clock` mueve las figuras y lo frena la cámara lenta. `#real` mueve la cámara y no se frena. Tocar durante un plano acelera los dos.
 

@@ -1,10 +1,11 @@
 import { ARENAS, FIGURES, HOURS, TILES, raise } from './arenas.ts';
 import type { Arena, ArenaName, BuiltArena, FigureName, HourName, TileName } from './arenas.ts';
 import { Builder, KIND, STRIDE } from './builder.ts';
+import { FLAT_KINDS, drawFlats } from './flat.ts';
 import { add, clamp, cross, dot, lerp, multiply, ortho, perspective, pose, smooth, view } from './math.ts';
 import type { Mat, Pose, Vec } from './math.ts';
 import {
-  BLUR_FRAGMENT, FINAL_FRAGMENT, LIQUID_FRAGMENT, PARTICLE_FRAGMENT, PARTICLE_VERTEX, SCREEN_VERTEX, SHADOW_FRAGMENT,
+  BLUR_FRAGMENT, FINAL_FRAGMENT, FLAT_FRAGMENT, FLAT_VERTEX, LIQUID_FRAGMENT, PARTICLE_FRAGMENT, PARTICLE_VERTEX, SCREEN_VERTEX, SHADOW_FRAGMENT,
   SHADOW_VERTEX, WORLD_FRAGMENT, WORLD_VERTEX,
 } from './shaders.ts';
 
@@ -52,6 +53,7 @@ export class Renderer {
   readonly #particles: Program;
   readonly #blur: Program;
   readonly #final: Program;
+  readonly #flat: Program;
   readonly #hdr: boolean;
   readonly #board: Mesh;
   readonly #chunk: Mesh;
@@ -61,6 +63,7 @@ export class Renderer {
   readonly #shadowLive: Target;
   readonly #marksTexture: WebGLTexture;
   readonly #glyphs: WebGLTexture;
+  readonly #flats: WebGLTexture;
   readonly #cloud: { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
   readonly #empty: WebGLVertexArrayObject;
   #samples: { fbo: WebGLFramebuffer; buffers: WebGLRenderbuffer[] } | null = null;
@@ -97,6 +100,7 @@ export class Renderer {
     this.#particles = this.#program(PARTICLE_VERTEX, PARTICLE_FRAGMENT);
     this.#blur = this.#program(SCREEN_VERTEX, BLUR_FRAGMENT);
     this.#final = this.#program(SCREEN_VERTEX, FINAL_FRAGMENT);
+    this.#flat = this.#program(FLAT_VERTEX, FLAT_FRAGMENT);
     this.#shadowBase = this.#depthTarget();
     this.#shadowLive = this.#depthTarget();
     this.#empty = gl.createVertexArray();
@@ -135,8 +139,14 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, letters);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
+    this.#flats = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.#flats);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawFlats(256));
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
     // Preguntar por un programa obliga a esperarlo: se hace al final para que se compilen todos a la vez.
-    for (const program of [this.#world, this.#liquid, this.#shadowing, this.#particles, this.#blur, this.#final]) program.check();
+    for (const program of [this.#world, this.#liquid, this.#shadowing, this.#particles, this.#blur, this.#final, this.#flat]) program.check();
   }
 
   // Preparación
@@ -374,7 +384,7 @@ export class Renderer {
     const [wide, middle] = aspect > 1 ? [5.3, 0.05] : [4.35, -0.4];
     const above = smooth(0.6, 1.4, pitch);
     let far = 5;
-    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-6.4, -5, above), lerp(5.6, 5.2, above)] : [-5.2, 5.5]) for (const y of [0, z < 0 ? 1.4 : 0]) {
+    for (const x of [-wide, wide]) for (const z of aspect > 1 ? [lerp(-6.4, -5, above), lerp(5.6, 5.2, above)] : [-5.2, 5.5]) for (const y of [0, z < 0 ? lerp(1.4, 0, smooth(1.4, 1.55, pitch)) : 0]) {
       const depth = -s * y - c * (z - middle);
       far = Math.max(far, Math.abs(x) / (FOV * aspect * 0.985) - depth, Math.abs(c * y - s * (z - middle)) / (FOV * 0.97) - depth);
     }
@@ -405,12 +415,9 @@ export class Renderer {
     return { from: this.#eye, to: add(add(this.#forward, right, x * FOV * (box.width / box.height)), up, y * FOV) };
   }
 
-  /**
-   * Cuanto más alta la cámara, más se recuestan hacia el fondo, para enseñar el perfil sin salirse de su casilla:
-   * un poco desde el asiento y del todo desde arriba, donde de pie serían círculos.
-   */
+  /** Con la cámara alta se recuestan un poco hacia el fondo, para enseñar el perfil sin salirse de su casilla. */
   #stand(place: Pose): Mat {
-    const lean = 0.38 * smooth(0.6, 1, this.pitch) + 0.57 * smooth(1.1, 1.4, this.pitch);
+    const lean = 0.38 * smooth(0.6, 1, this.pitch);
     if (lean === 0) return pose(place);
     const slide = 0.4 * Math.sin(lean);
     const base = pose({
@@ -438,7 +445,10 @@ export class Renderer {
     const light = this.hour === 'propia' ? this.#arena.light : HOURS[this.hour].light;
     const fixed = pose({});
     const movers = this.#built.movers.map(({ motion }, i): Placed => ({ mesh: this.#movers[i]!, model: pose(motion(this.#time)) }));
-    const figures = solids.map(({ kind, place }): Placed => ({ mesh: this.#solids.get(kind)!, model: this.#stand(place) }));
+    // Desde arriba las figuras son planas, como en un diagrama: se cambian unas por otras mientras sube la cámara.
+    const flatness = smooth(1.3, 1.5, this.pitch);
+    const standing = flatness < 0.5 ? solids : [];
+    const figures = standing.map(({ kind, place }): Placed => ({ mesh: this.#solids.get(kind)!, model: this.#stand(place) }));
     const bits = chunks.map(({ place }): Placed => ({ mesh: this.#chunk, model: pose(place) }));
     const drawPlaced = (program: Program, { mesh, model }: Placed): void => {
       gl.uniformMatrix4fv(program.at('uModel'), false, model);
@@ -448,7 +458,7 @@ export class Renderer {
       const { at } = this.#world;
       const set = FIGURES[this.figures];
       gl.uniform3fv(at('uMetal'), set.metal);
-      for (const [list, placed] of [[solids, figures], [chunks, bits]] as const) list.forEach(({ color, hint, flash }, i) => {
+      for (const [list, placed] of [[standing, figures], [chunks, bits]] as const) list.forEach(({ color, hint, flash }, i) => {
         const look = set[color];
         gl.uniform3fv(at('uFig'), look.color);
         gl.uniform3fv(at('uFigGrain'), look.grain);
@@ -470,7 +480,7 @@ export class Renderer {
       // Un poco hacia el fondo, para que no asome a puntos por los pliegues de la propia figura.
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(0, 1.1e6 / dot(this.#eye, this.#eye));
-      solids.forEach(({ color, hint }, i) => {
+      standing.forEach(({ color, hint }, i) => {
         gl.uniform4f(at('uInk'), ...(hint ?? INK[color]), 1);
         drawPlaced(this.#world, figures[i]!);
       });
@@ -583,6 +593,27 @@ export class Renderer {
     gl.uniform1f(this.#final.at('uAspect'), width / height);
     gl.uniform1f(this.#final.at('uTime'), this.#time);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (flatness > 0) this.#drawFlats(solids, flatness);
+  }
+
+  #drawFlats(solids: readonly Solid[], alpha: number): void {
+    const gl = this.#gl;
+    const { id, at } = this.#flat;
+    gl.useProgram(id);
+    this.#bind(this.#flat, 'uImage', 0, this.#flats);
+    gl.uniformMatrix4fv(at('uView'), false, this.#matrix);
+    gl.uniform1f(at('uAlpha'), alpha);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // Las que van por el aire se pintan las últimas, por encima de las demás.
+    for (const { kind, color, place, flash } of [...solids].sort((a, b) => (a.place.y ?? 0) - (b.place.y ?? 0))) {
+      gl.uniform4f(at('uAt'), place.x ?? 0, clamp(place.y ?? 0, 0, 2), place.z ?? 0, 0.94 * (place.s ?? 1));
+      gl.uniform4f(at('uCell'), FLAT_KINDS.indexOf(kind), color === 'w' ? 0 : 1, 1 / FLAT_KINDS.length, 1 / 2);
+      gl.uniform2f(at('uTurn'), this.yaw, -(place.rz ?? 0));
+      gl.uniform1f(at('uFlash'), flash ?? 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.disable(gl.BLEND);
   }
 
   #bind(program: Program, name: string, slot: number, texture: WebGLTexture): void {

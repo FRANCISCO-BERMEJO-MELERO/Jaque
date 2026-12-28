@@ -171,6 +171,15 @@ void main(){float r=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.15,r);o=v
 
 export const SCREEN_VERTEX = `#version 300 es
 out vec2 v;void main(){v=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);gl_Position=vec4(v*2.-1.,0.,1.);}`;
+/** Una figura plana tumbada sobre su casilla. Se pinta encima de la imagen final, con toda la resolución. */
+export const FLAT_VERTEX = `#version 300 es
+uniform mat4 uView;uniform vec4 uAt,uCell;uniform vec2 uTurn;out vec2 v;
+void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1);v=(uCell.xy+vec2(q.x,1.-q.y))*uCell.zw;q=(q-.5)*uAt.w;
+  float c=cos(uTurn.x),s=sin(uTurn.x);q=mat2(cos(uTurn.y),sin(uTurn.y),-sin(uTurn.y),cos(uTurn.y))*q;
+  gl_Position=uView*vec4(uAt.xyz+vec3(q.x*c-q.y*s,0.,-q.x*s-q.y*c),1.);}`;
+export const FLAT_FRAGMENT = `#version 300 es
+precision mediump float;in vec2 v;out vec4 o;uniform sampler2D uImage;uniform float uAlpha,uFlash;
+void main(){vec4 c=texture(uImage,v);o=vec4(c.rgb+uFlash*c.a,c.a)*uAlpha;}`;
 export const BLUR_FRAGMENT = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D uImage;uniform vec2 uStep;uniform float uCut;
 void main(){vec3 c=vec3(0.);float t=0.;for(int i=-4;i<=4;i++){float w=exp(-float(i*i)*.12);vec3 s=min(texture(uImage,v+uStep*float(i)).rgb,vec3(6.));

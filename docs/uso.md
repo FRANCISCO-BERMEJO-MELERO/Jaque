@@ -21,7 +21,7 @@ Las flechas funcionan cuando el tablero tiene el foco: se llega con el tabulador
 
 El tablero señala la figura elegida, sus destinos, las capturas posibles, la última jugada y el jaque.
 
-Arrastra fuera de tus figuras para girar un poco la vista. **Desde arriba** muestra el tablero en vertical, con las figuras recostadas para que se vea su perfil, como en un diagrama; así no hay planos de cine al mover.
+Arrastra fuera de tus figuras para girar un poco la vista. **Desde arriba** muestra el tablero en vertical, con figuras planas, como en un diagrama; así no hay planos de cine al mover.
 
 ## Durante la partida
 

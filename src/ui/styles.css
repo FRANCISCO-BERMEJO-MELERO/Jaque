@@ -317,6 +317,10 @@ form .primary:hover, .answers button:first-child:hover { background: #bb3226; }
   #actions button:has(span) .icon { display: none; }
   .podium { display: none; }
 }
+/* Con el dedo, el resalte se quedaría puesto en el último botón tocado. */
+@media (hover: none) {
+  #actions button:not(:disabled):hover { background: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }
   #caption.on { animation: none; opacity: 1; }

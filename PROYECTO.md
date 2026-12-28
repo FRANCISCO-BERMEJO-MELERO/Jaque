@@ -67,10 +67,8 @@ Comprobado:
 
 Sin empezar. Al terminar cada uno, se quita de aquí y se corrige lo que diga el resto del documento.
 
-- **Vista desde arriba:** figuras planas, como en un tablero normal, sin efecto 3D.
 - **Menús:** le siguen pareciendo pobres y genéricos. El inicial tiene que ser más intuitivo y menos 3D. Antes de construirlo se le enseñan dos o tres bocetos.
 - **Valorar las jugadas:** al practicar y al revisar una partida, cada jugada lleva su valoración y comentarios (sección 6).
-- **Icono:** la aplicación necesita uno propio. El actual es un caballo pequeño y descentrado, de las figuras antiguas.
 
 ## 4. Decisiones técnicas
 
@@ -119,7 +117,7 @@ La última columna son los puntos conseguidos en partidas entre niveles. Los sal
 - Al coronar se pregunta la pieza.
 - Se marcan la última jugada, el jaque y las casillas de destino.
 - Se ven las piezas capturadas y la lista de jugadas en notación española.
-- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba, con las figuras recostadas para que se vea su perfil.
+- Se puede girar un poco la vista arrastrando fuera de las figuras, o mirar desde arriba, con figuras planas como las de un diagrama.
 - Entre dos: nombres, tablas de mutuo acuerdo, marcador de la sesión y revancha con los colores cambiados.
 - La pista va en dos pasos: primero señala la pieza y después la jugada.
 - Deshacer retira también la respuesta del rival.
