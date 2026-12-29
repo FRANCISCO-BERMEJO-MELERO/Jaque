@@ -124,4 +124,152 @@ export const SHEETS: readonly Sheet[] = [
       { name: 'El mate ahogado en d6', moves: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nd7 Qe2 Ngf6 Nd6#', side: 'b', why: 'La dama de e2 clava el peón de e7, así que nadie puede capturar el caballo, y el rey no tiene salida.' },
     ],
   },
+  {
+    id: 'espanola', title: 'Apertura española', color: 'w',
+    idea: 'El alfil sale a b5 y presiona el caballo que defiende e5. La lucha es larga: se trata de construir el centro con calma.',
+    white: 'Enrocar, jugar Te1 y c3 y preparar d4 para tener dos peones en el centro.',
+    black: 'Echar al alfil con …a6 y …b5, enrocar y sostener el peón de e5.',
+    lines: [
+      { name: 'Cerrada', moves: 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3' },
+      { name: 'Variante del cambio', moves: 'e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6 d4 exd4 Nxd4' },
+      { name: 'Berlinesa', moves: 'e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8+ Kxd8' },
+      { name: 'Con …d6', moves: 'e4 e5 Nf3 Nc6 Bb5 d6 d4 Bd7 Nc3 Nf6 O-O' },
+      { name: 'Con …Ac5', moves: 'e4 e5 Nf3 Nc6 Bb5 Bc5 c3 Nf6 d4 exd4 e5' },
+    ],
+    pitfalls: [
+      { name: 'Retirar el alfil tras 6… c6', moves: 'e4 e5 Nf3 Nc6 Bb5 Nf6 d3 Ne7 Nxe5 c6 Ba4 Qa5+', side: 'w', why: 'La dama da jaque y captura después el caballo de e5. En su lugar, 7. Cc4 salva las dos figuras, porque si capturan el alfil hay mate en d6.' },
+    ],
+  },
+  {
+    id: 'escocesa', title: 'Apertura escocesa', color: 'w',
+    idea: 'Con 3. d4 se abre el centro enseguida. Hay menos teoría que en la española y las figuras salen deprisa.',
+    white: 'Mantener un caballo fuerte en d4 o cambiarlo en c6, y desarrollar con rapidez.',
+    black: 'Atacar el caballo de d4 con …Ac5 o el peón de e4 con …Cf6.',
+    lines: [
+      { name: 'Con …Ac5', moves: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Bc4' },
+      { name: 'Con …Cf6 y e5', moves: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4' },
+      { name: 'Cuatro caballos', moves: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bb4 Nxc6 bxc6 Bd3 d5 exd5 cxd5 O-O O-O' },
+      { name: 'Con …Dh4', moves: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nc3 Bb4 Be2 Qxe4 Nb5' },
+    ],
+    pitfalls: [
+      { name: 'Olvidarse de f2', moves: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Nxc6 Qf6 Nb4 Qxf2#', side: 'w', why: 'La dama y el alfil apuntan a f2. Antes de salvar el caballo hay que defender ese punto, con 6. Dd2 o 6. Df3.' },
+    ],
+  },
+  {
+    id: 'escandinava', title: 'Contra la escandinava', color: 'w',
+    idea: 'Las negras atacan e4 en la primera jugada. Se captura, y cuando la dama recupera se la ataca desarrollando.',
+    white: 'Sacar el caballo a c3 ganando un tiempo, ocupar el centro con d4 y desarrollar.',
+    black: 'Poner la dama a salvo, sacar el alfil de c8 y cerrar con …c6 y …e6.',
+    lines: [
+      { name: 'Con …Da5', moves: 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5' },
+      { name: 'Con …Dd6', moves: 'e4 d5 exd5 Qxd5 Nc3 Qd6 d4 Nf6 Nf3 c6 g3 Bf5' },
+      { name: 'Con …Dd8', moves: 'e4 d5 exd5 Qxd5 Nc3 Qd8 d4 Nf6 Nf3' },
+      { name: 'Con …Cf6', moves: 'e4 d5 exd5 Nf6 d4 Nxd5 Nf3 g6 c4 Nb6' },
+    ],
+    pitfalls: [
+      { name: 'Llevar la dama a c6', moves: 'e4 d5 exd5 Qxd5 Nc3 Qc6 Bb5', side: 'b', why: 'El alfil clava la dama contra el rey, y se pierde. A c6 no se puede ir: las casillas buenas son a5, d6 y d8.' },
+    ],
+  },
+  {
+    id: 'londres', title: 'Sistema Londres', color: 'w',
+    idea: 'Las blancas montan siempre la misma estructura: alfil en f4, peones en e3 y c3 y caballos en d2 y f3. Se aprende rápido y es sólida.',
+    white: 'Desarrollar en ese orden, poner el alfil en d3 y llevar un caballo a e5.',
+    black: 'Atacar el centro con …c5 y el peón de b2 con …Db6.',
+    lines: [
+      { name: 'Con …c5 y …e6', moves: 'd4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O Bd3' },
+      { name: 'Con …Db6', moves: 'd4 d5 Bf4 c5 e3 Nc6 c3 Qb6 Qb3 c4 Qc2' },
+      { name: 'Con …Ad6', moves: 'd4 d5 Bf4 Nf6 e3 e6 Nd2 Bd6 Bg3 O-O Bd3' },
+      { name: 'Con …Af5', moves: 'd4 d5 Bf4 Nf6 e3 Bf5 c4 e6 Qb3' },
+    ],
+    pitfalls: [
+      { name: 'Comer en b2 con la dama', moves: 'd4 d5 Bf4 c5 e3 Qb6 Nc3 Qxb2 Nxd5', side: 'b', why: 'El caballo entra en d5 y amenaza saltar a c7 con jaque. El peón de b2 sale carísimo.' },
+    ],
+  },
+  {
+    id: 'eslava', title: 'Contra la eslava', color: 'w',
+    idea: 'Las negras sostienen d5 con el peón de c, sin encerrar su alfil. Se desarrolla con calma y se busca avanzar e4.',
+    white: 'Sacar los caballos, recuperar el peón si capturan en c4 y preparar e4.',
+    black: 'Sacar el alfil a f5 antes de jugar …e6, o capturar en c4.',
+    lines: [
+      { name: 'Principal, con …dxc4', moves: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O' },
+      { name: 'Variante del cambio', moves: 'd4 d5 c4 c6 cxd5 cxd5 Nc3 Nf6 Bf4 Nc6 e3' },
+      { name: 'Tranquila, con e3', moves: 'd4 d5 c4 c6 Nf3 Nf6 e3 Bf5 Nc3 e6 Nh4 Bg6' },
+      { name: 'Semieslava', moves: 'd4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5' },
+    ],
+    pitfalls: [
+      { name: 'Sacar el alfil antes de tiempo', moves: 'd4 d5 c4 c6 Nf3 Bf5 cxd5 cxd5 Qb3 Qd7 Nc3 Nf6 Ne5', side: 'b', why: 'Con el alfil fuera, b7 y d5 quedan débiles, y la dama y el caballo blancos los atacan. Primero se juega 3… Cf6.' },
+    ],
+  },
+  {
+    id: 'gda', title: 'Gambito de dama aceptado', color: 'w',
+    idea: 'Las negras capturan en c4, pero no pueden conservar el peón. A cambio, las blancas ocupan el centro.',
+    white: 'Recuperar en c4 con el alfil, enrocar y avanzar e4 cuando se pueda.',
+    black: 'Devolver el peón y atacar el centro con …c5 o …e5.',
+    lines: [
+      { name: 'Clásica', moves: 'd4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6' },
+      { name: 'Con e4', moves: 'd4 d5 c4 dxc4 e4 e5 Nf3 exd4 Bxc4 Nc6 O-O' },
+      { name: 'Con e3', moves: 'd4 d5 c4 dxc4 e3 e5 Bxc4 exd4 exd4 Nf6' },
+    ],
+    pitfalls: [
+      { name: 'Defender el peón con …b5', moves: 'd4 d5 c4 dxc4 e3 b5 a4 c6 axb5 cxb5 Qf3', side: 'b', why: 'La dama ataca la torre de a8, y no hay forma de salvarla sin entregar otra figura.' },
+    ],
+  },
+  {
+    id: 'india-rey', title: 'Contra la india de rey', color: 'w',
+    idea: 'Las negras dejan el centro a las blancas para atacarlo después, y suelen ir a por el rey. Se usa el espacio en el flanco de dama.',
+    white: 'Ocupar el centro, enrocar y avanzar por el flanco de dama con c5.',
+    black: 'Jugar …e5 y, si se cierra el centro, atacar con …f5.',
+    lines: [
+      { name: 'Clásica', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7' },
+      { name: 'Sämisch, con f3', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f3 O-O Be3 e5 d5 Nh5 Qd2' },
+      { name: 'Cuatro peones', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 f4 O-O Nf3 c5 d5 e6 Be2 exd5 cxd5' },
+      { name: 'Averbaj, con Ag5', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Be2 O-O Bg5 c5 d5' },
+    ],
+    pitfalls: [
+      { name: 'Capturar en e4', moves: 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O exd4 Nxd4 Nxe4 Nxe4 Re8 Bf3', side: 'b', why: 'El caballo no se recupera: el alfil defiende e4, y las blancas se quedan con una figura de más.' },
+    ],
+  },
+  {
+    id: 'nimzoindia', title: 'Defensa nimzoindia', color: 'b',
+    idea: 'El alfil sale a b4 y clava el caballo de c3, que es quien apoya el avance e4. Así se frena el centro sin ocuparlo.',
+    white: 'Conseguir la pareja de alfiles y avanzar en el centro.',
+    black: 'Controlar e4, cambiar en c3 si conviene y atacar los peones doblados.',
+    lines: [
+      { name: 'Con e3', moves: 'd4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6' },
+      { name: 'Con Dc2', moves: 'd4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3+ Qxc3 b6 Bg5 Bb7' },
+      { name: 'Con a3', moves: 'd4 Nf6 c4 e6 Nc3 Bb4 a3 Bxc3+ bxc3 c5 e3 Nc6 Bd3' },
+      { name: 'Con Cf3', moves: 'd4 Nf6 c4 e6 Nc3 Bb4 Nf3 b6 Bg5 Bb7 e3 h6 Bh4' },
+    ],
+    pitfalls: [
+      { name: 'Retirar el alfil a a5', moves: 'd4 Nf6 c4 e6 Nc3 Bb4 a3 Ba5 b4 Bb6 c5', side: 'b', why: 'Los peones lo persiguen y se queda sin casillas. Contra a3 se cambia en c3.' },
+    ],
+  },
+  {
+    id: 'petrov', title: 'Contra la Petrov', color: 'w',
+    idea: 'Las negras contraatacan en e4 en vez de defender e5. Suele llevar a posiciones igualadas y abiertas.',
+    white: 'Capturar en e5, volver con el caballo y ganar tiempo atacando el de e4.',
+    black: 'Echar al caballo con …d6 antes de capturar en e4.',
+    lines: [
+      { name: 'Clásica', moves: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7' },
+      { name: 'Con Cc3', moves: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 Nc3 Nxc3 dxc3 Be7 Be3' },
+      { name: 'Con De2', moves: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 Qe2 Qe7 d3 Nf6' },
+    ],
+    pitfalls: [
+      { name: 'Capturar en e4 enseguida', moves: 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2 Nf6 Nc6+', side: 'b', why: 'El caballo da jaque a la descubierta y ataca a la dama. Antes de capturar hay que jugar 3… d6.' },
+    ],
+  },
+  {
+    id: 'gambito-rey', title: 'Contra el gambito de rey', color: 'b',
+    idea: 'Las blancas entregan un peón para abrir la columna f. Se acepta, y se devuelve si hace falta para desarrollar.',
+    white: 'Ocupar el centro con d4, recuperar f4 y atacar f7.',
+    black: 'Capturar, jugar …d5 pronto y no aferrarse al peón.',
+    lines: [
+      { name: 'Con …d5', moves: 'e4 e5 f4 exf4 Nf3 d5 exd5 Nf6 Bc4 Nxd5 O-O Be6' },
+      { name: 'Con …d6 y …g5', moves: 'e4 e5 f4 exf4 Nf3 d6 d4 g5 h4 g4 Ng1' },
+      { name: 'Contra el gambito del alfil', moves: 'e4 e5 f4 exf4 Bc4 Nf6 Nc3 c6' },
+    ],
+    pitfalls: [
+      { name: 'Tapar el jaque con g3', moves: 'e4 e5 f4 exf4 d4 Qh4+ g3 fxg3 hxg3 Qxh1', side: 'w', why: 'Al recuperar en g3 se abre la columna h y cae la torre. Por eso antes se juega 3. Cf3, que evita el jaque.' },
+    ],
+  },
 ];

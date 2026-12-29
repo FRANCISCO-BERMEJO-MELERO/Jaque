@@ -3,7 +3,7 @@ import { applyMove, legalMoves, parseUci, sameMove, toSan, toUci } from '../rule
 import type { Color, Game, Move, Position } from '../rules/index.ts';
 import { mateIn, whyBad, whyGood } from './reasons.ts';
 
-export type Verdict = 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'doubtful';
+export type Verdict = 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'doubtful' | 'neutral';
 
 /** Lo que se sabe de una jugada. Se guarda con la partida. */
 export interface Mark {
@@ -33,6 +33,23 @@ export function winChance(score: Score): number {
 
 export const verdictOf = (loss: number): Verdict =>
   (loss < LIMITS.good ? 'excellent' : loss < LIMITS.inaccuracy ? 'good' : loss < LIMITS.mistake ? 'inaccuracy' : loss < LIMITS.blunder ? 'mistake' : 'blunder');
+
+/** Por encima de esto, o por debajo de lo que falta hasta 100, la partida está decidida: unos seis peones de ventaja. */
+const DECIDED = 90;
+const ONLY = 'Era la única jugada legal.';
+/**
+ * Quita la nota a lo que no se puede juzgar. Con la partida decidida, ni regalar la dama mueve la probabilidad de ganar, y
+ * todo saldría «excelente». La diferencia en peones tampoco vale: ahí Stockfish ligero y el completo no se ponen de acuerdo.
+ */
+export function settle(mark: Mark, turn: Color): Mark {
+  if (mark.verdict !== 'excellent' && mark.verdict !== 'good') return mark;
+  if (mark.comment === ONLY) return { ...mark, verdict: 'neutral' };
+  const after = turn === 'w' ? mark.chance : 100 - mark.chance;
+  const decided = after >= DECIDED || after + mark.loss <= 100 - DECIDED;
+  // La mejor jugada lo es también aquí, y un mate es un mate.
+  if (!decided || !mark.best || /mate/i.test(mark.comment)) return mark;
+  return { ...mark, verdict: 'neutral', comment: 'La partida ya estaba decidida, así que esta jugada no lleva nota.' };
+}
 
 export const isBad = (verdict: Verdict): boolean => verdict === 'inaccuracy' || verdict === 'mistake' || verdict === 'blunder';
 
@@ -112,7 +129,7 @@ export class Reviewer {
     const { before, reply, loss, same } = seen;
     const verdict = doubtful ? 'doubtful' : withMates(position, move, before.line, reply.line, verdictOf(loss));
     const [best] = before.line;
-    return {
+    const mark: Mark = {
       verdict,
       comment: doubtful ? 'Los dos análisis no coinciden, así que no se valora.' : explain(position, move, verdict, before.line, reply.line, same, secret),
       chance: Math.round(position.turn === 'w' ? 100 - reply.chance : reply.chance),
@@ -120,6 +137,8 @@ export class Reviewer {
       ...(best && !same && !doubtful ? { best: toUci(best) } : {}),
       ...(reply.line[0] && isBad(verdict) ? { reply: toUci(reply.line[0]) } : {}),
     };
+    // En un ejercicio no se pone nota: solo importa si se ha acertado.
+    return secret ? mark : settle(mark, position.turn);
   }
 }
 
@@ -140,7 +159,7 @@ function withMates(position: Position, move: Move, best: readonly Move[], reply:
 }
 
 function explain(position: Position, move: Move, verdict: Verdict, best: readonly Move[], reply: readonly Move[], same: boolean, secret: boolean): string {
-  if (legalMoves(position).length === 1) return 'Era la única jugada legal.';
+  if (legalMoves(position).length === 1) return ONLY;
   const other = best[0] ? toSan(position, best[0], 'es') : '';
   if (verdict === 'excellent' || verdict === 'good') {
     const reason = whyGood(position, move, reply);
@@ -151,7 +170,11 @@ function explain(position: Position, move: Move, verdict: Verdict, best: readonl
   }
   if (secret) return whyBad(position, move, [], reply) ?? 'Había algo mejor.';
   const reason = whyBad(position, move, best, reply);
-  return [reason, reason?.includes(other) ? '' : `Era mejor ${other}.`].filter(Boolean).join(' ');
+  // Estos motivos ya dicen cuál era la buena.
+  const named = reason !== null && /^Había mate|^Se escapa|ganaba material/.test(reason);
+  // Sin un motivo que se vea en el tablero, al menos qué la castiga.
+  const punished = reason === null && reply[0] && (verdict === 'mistake' || verdict === 'blunder') ? `La respuesta que la castiga es ${toSan(applyMove(position, move), reply[0], 'es')}.` : '';
+  return [reason, named ? '' : `Era mejor ${other}.`, punished].filter(Boolean).join(' ');
 }
 
 /** Los errores que más costaron a un color, o a los dos: como mucho tres, en el orden de la partida. */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Request, Stockfish } from '../src/engine/stockfish.ts';
-import { Catalog, doubtfulFor } from '../src/openings/catalog.ts';
+import { Catalog, parts, doubtfulFor } from '../src/openings/catalog.ts';
 import lines from '../src/openings/lines.ts';
 import { translate } from '../src/openings/names.ts';
 import { Game, START_FEN, parseSan, positionKey } from '../src/rules/index.ts';
@@ -48,6 +48,18 @@ test('se busca en los dos idiomas, sin tildes, por código y por jugadas', () =>
   assert.ok(has('e4 c5', 'Sicilian Defense'));
   assert.ok(catalog.search('gambito', { sound: true }).every((one) => doubtfulFor(one) === null));
   assert.ok(catalog.search('gambito', { first: 'd4' }).every((one) => one.moves[0] === 'd4'));
+});
+
+test('el índice de familias contiene las 3865 líneas, cada una una vez', () => {
+  const { families } = catalog;
+  assert.equal(new Set(families.flatMap(({ lines }) => lines)).size, 3865);
+  assert.equal(families.reduce((total, { lines }) => total + lines.length, 0), 3865);
+  assert.equal(families[0]!.name, 'Defensa siciliana');
+  const start = (name: string): string => families.find((one) => one.name === name)!.start.join(' ');
+  assert.equal(start('Gambito de rey'), 'e4 e5 f4');
+  // Ninguna línea se llama «Ataque Torre» a secas.
+  assert.equal(start('Ataque Torre'), 'd4 Nf6 Nf3 e6 Bg5');
+  assert.deepEqual(parts('Gambito de rey aceptado: defensa Fischer, línea X'), { family: 'Gambito de rey', variant: 'aceptado', rest: 'defensa Fischer, línea X' });
 });
 
 test('los nombres se traducen', () => {

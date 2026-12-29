@@ -1,5 +1,5 @@
 import { applyMove, isCapture, isInCheck, legalMoves, opposite, squareName, toSan } from '../rules/index.ts';
-import type { Move, PieceType, Position, Square } from '../rules/index.ts';
+import type { Color, Move, PieceType, Position, Square } from '../rules/index.ts';
 
 /**
  * Motivos por los que una jugada es buena o mala. Cada uno se comprueba en el tablero con las reglas:
@@ -89,6 +89,57 @@ function isPinned(position: Position, square: Square): boolean {
   return isInCheck({ ...position, board }, piece.color);
 }
 
+/** Hasta cuántas medias jugadas de una línea se siguen: más allá, ya no es fácil verlo en el tablero. */
+const HORIZON = 7;
+const worth = ({ board }: Position, color: Color): number =>
+  board.reduce((total, piece) => total + (piece && piece.type !== 'k' ? (piece.color === color ? VALUES[piece.type] : -VALUES[piece.type]) : 0), 0);
+
+/** «a, b y c». */
+const both = (names: readonly string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names.at(-1)!}` : names[0]!);
+
+interface Haul { readonly points: number; readonly text: string }
+/**
+ * El material que pierde `loser` a lo largo de una línea, dos puntos o más, o null. Se mira cuando le toca mover y se descuenta
+ * lo que podría capturar entonces: un cambio a medias no es una pérdida. Tiene que seguir perdido hasta donde llega la línea.
+ * `skip` son las jugadas del principio que no hace falta nombrar.
+ */
+function haul(position: Position, line: readonly Move[], loser: Color, skip = 0): Haul | null {
+  const before = worth(position, loser);
+  const seen: { at: number; points: number; position: Position }[] = [];
+  let current = position;
+  for (const [i, move] of line.slice(0, HORIZON).entries()) {
+    if (move.promotion) break;
+    current = applyMove(current, move);
+    if (current.turn === loser) seen.push({ at: i + 1, points: before - worth(current, loser) - threat(current), position: current });
+  }
+  const from = seen.findIndex((_, i) => seen.slice(i).every(({ points }) => points >= 2));
+  // Con una sola comprobación al final podría recuperarse a la siguiente.
+  if (from < 0 || from === seen.length - 1) return null;
+  const { at, points, position: end } = seen[from]!;
+  const text = swapped(position, end, loser);
+  if (!text) return null;
+  let step = position;
+  const names = line.slice(0, at).map((move) => { const name = san(step, move); step = applyMove(step, move); return name; });
+  return { points, text: `${text}: ${both(names.slice(skip))}` };
+}
+
+const ONE: Readonly<Record<string, readonly [one: string, many: string]>> = {
+  q: ['la dama', 'dos damas'], r: ['una torre', 'dos torres'], b: ['un alfil', 'dos alfiles'], n: ['un caballo', 'dos caballos'], p: ['un peón', 'peones'],
+};
+/** «una torre a cambio de un alfil»: lo que ha perdido cada uno, sin lo que se compensa. */
+function swapped(from: Position, to: Position, loser: Color): string | null {
+  const gone = (color: Color, type: string): number => {
+    const count = ({ board }: Position): number => board.filter((piece) => piece?.color === color && piece.type === type).length;
+    return count(from) - count(to);
+  };
+  const [mine, theirs]: [string[], string[]] = [[], []];
+  for (const [type, [one, many]] of Object.entries(ONE)) {
+    const net = gone(loser, type) - gone(opposite(loser), type);
+    if (net !== 0) (net > 0 ? mine : theirs).push(Math.abs(net) === 1 ? one : type === 'p' ? `${['dos', 'tres', 'cuatro'][Math.abs(net) - 2] ?? Math.abs(net)} ${many}` : many);
+  }
+  return mine.length === 0 ? null : both(mine) + (theirs.length ? ` a cambio de ${both(theirs)}` : '');
+}
+
 /** Por qué es mala. `best` es la línea que había que jugar y `reply`, la que castiga la jugada. */
 export function whyBad(position: Position, move: Move, best: readonly Move[], reply: readonly Move[]): string | null {
   const after = applyMove(position, move);
@@ -121,6 +172,11 @@ export function whyBad(position: Position, move: Move, best: readonly Move[], re
     }
   }
 
+  // Lo que se pierde unas jugadas después, si con la buena no se perdía también.
+  const lostLater = haul(position, [move, ...reply], position.turn, 1);
+  const lostAnyway = haul(position, best, position.turn);
+  if (lostLater && lostLater.points - (lostAnyway?.points ?? 0) >= 2) return `Pierde ${lostLater.text}.`;
+
   const [wanted, , next] = best;
   if (wanted) {
     const prize = gain(position, wanted) - Math.max(0, gain(position, move)) >= 2 ? capture(position, wanted) : null;
@@ -130,6 +186,10 @@ export function whyBad(position: Position, move: Move, best: readonly Move[], re
     const targets = fork(position, wanted, next);
     if (targets) return `Se escapa un ataque doble: ${san(position, wanted)} atacaba ${list(targets)}.`;
   }
+
+  const won = haul(position, best, opposite(position.turn));
+  const wonAnyway = haul(position, [move, ...reply], opposite(position.turn));
+  if (won && won.points - (wonAnyway?.points ?? 0) >= 2) return `Se escapa ganar ${won.text}.`;
 
   if (hit && checksInRow(after, reply) >= 3) return `El rey queda expuesto: ${san(after, hit)} empieza una serie de jaques.`;
   return null;

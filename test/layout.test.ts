@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Game, parseFen, parseSan, squareName } from '../src/rules/index.ts';
-import { pieceOrigins } from '../src/scene/origins.ts';
+import { pieceOrigins } from '../src/board/origins.ts';
 import { capturedBy, materialLead } from '../src/ui/material.ts';
 
 /** Movimientos que se animarían, como «e1>g1», al jugar y al deshacer. */

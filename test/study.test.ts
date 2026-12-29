@@ -5,7 +5,9 @@ import type { Request, Stockfish } from '../src/engine/stockfish.ts';
 import { progressOf, trend } from '../src/games/progress.ts';
 import { createGame } from '../src/games/record.ts';
 import type { SavedGame } from '../src/games/record.ts';
-import { EMPTY, addLines, answerLine, dueLines, lineKey, mergeStudy, passEnding, plusDays, readStudy, removeLine } from '../src/games/study.ts';
+import { EMPTY, addLines, answerLine, dueLines, learnedKey, lineKey, mergeStudy, passEnding, plusDays, readStudy, removeLine, toggleLearned } from '../src/games/study.ts';
+import { Catalog } from '../src/openings/catalog.ts';
+import catalogLines from '../src/openings/lines.ts';
 import { SHEETS } from '../src/openings/sheets.ts';
 import type { Mark, Verdict } from '../src/review/review.ts';
 import { Game, parseSan, positionKey } from '../src/rules/index.ts';
@@ -35,12 +37,22 @@ test('acertar lleva a los 1, 3, 7 y 21 días, y fallar al primer plazo', () => {
 
 test('lo estudiado se lee con cuidado y se junta sin perder lo más reciente', () => {
   const good = { ...line, step: 2, due: '2026-01-10', seen: '2026-01-07' };
-  assert.deepEqual(readStudy({ lines: [good, { ...good, moves: ['e5'] }, { ...good, step: 9 }, { ...good, due: '<b>' }, null], endings: { dama: 9, '<b>': 3, torre: 'x' } }), { lines: [good], endings: { dama: 9 } });
+  assert.deepEqual(readStudy({ lines: [good, { ...good, moves: ['e5'] }, { ...good, step: 9 }, { ...good, due: '<b>' }, null], endings: { dama: 9, '<b>': 3, torre: 'x' }, learned: ['family e4 c5', 'family e4 c5', 'otra e4', 'line <b>', 3] }), { lines: [good], endings: { dama: 9 }, learned: ['family e4 c5'], challenges: {}, course: { lessons: [], chapters: {} } });
   assert.deepEqual(readStudy(undefined), EMPTY);
   const newer = { ...good, step: 1, seen: '2026-01-08' };
-  assert.equal(mergeStudy({ lines: [good], endings: { dama: 9 } }, { lines: [newer], endings: { dama: 12, torre: 20 } }).lines[0], newer);
-  assert.equal(mergeStudy({ lines: [newer], endings: {} }, { lines: [good], endings: {} }).lines[0], newer);
+  assert.equal(mergeStudy({ ...EMPTY, lines: [good] }, { ...EMPTY, lines: [newer] }).lines[0], newer);
+  assert.equal(mergeStudy({ ...EMPTY, lines: [newer] }, { ...EMPTY, lines: [good] }).lines[0], newer);
   assert.deepEqual(passEnding(passEnding(EMPTY, 'dama', 9), 'dama', 12).endings, { dama: 9 });
+});
+
+test('lo aprendido se marca, se desmarca y se junta sin repetirse', () => {
+  const [sicilian, najdorf] = [learnedKey('family', ['e4', 'c5']), learnedKey('variant', ['e4', 'c5', 'Nf3'])];
+  const study = toggleLearned(toggleLearned(EMPTY, sicilian), najdorf);
+  assert.deepEqual(toggleLearned(study, sicilian).learned, [najdorf]);
+  assert.deepEqual(mergeStudy(study, toggleLearned(EMPTY, sicilian)).learned, [sicilian, najdorf]);
+  // Todas las jugadas del catálogo sobreviven a guardarse y leerse.
+  const all = new Catalog(catalogLines).openings.map(({ moves }) => learnedKey('line', moves));
+  assert.equal(readStudy({ learned: all }).learned.length, new Set(all).size);
 });
 
 test('las líneas de las fichas son legales y no se repiten', () => {

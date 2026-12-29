@@ -7,7 +7,7 @@ Lee @PROYECTO.md antes de trabajar: reúne las decisiones, el diseño y los bloq
 - Habla siempre en español de España. Sé crítico sin ser borde.
 - Haz solo el bloque que se te pida. Lo marcado como «sin confirmar» se pregunta antes de construirlo; los detalles menores los decides tú y los cuentas.
 - Si una decisión o el diseño cambian, actualiza `PROYECTO.md` en el mismo commit. Describe cómo es el proyecto ahora, no su historia.
-- Antes de tocar un módulo, lee su parte en `docs/arquitectura.md`; para el decorado, `docs/escenarios.md`. Si cambia lo que cuentan, o lo que ve quien juega (`docs/uso.md`), actualízalos en el mismo commit.
+- Antes de tocar un módulo, lee su parte en `docs/arquitectura.md`. Si cambia lo que cuentan, o lo que ve quien juega (`docs/uso.md`), actualízalos en el mismo commit.
 
 ## Código
 
@@ -32,8 +32,9 @@ Lee @PROYECTO.md antes de trabajar: reúne las decisiones, el diseño y los bloq
 
 ## Ramas
 
-- `main` siempre funciona. Los cambios pequeños van directos a ella.
-- Un bloque o un cambio de varios commits va en su rama (`feat/tablero`, `fix/captura-al-paso`). Se fusiona con `--no-ff` cuando está terminado y después se borra.
+- `main` es solo para desplegar: no se trabaja en ella. Recibe `develop`, con `--no-ff`, únicamente cuando Fran lo pida.
+- `develop` es la rama de trabajo y siempre funciona. No lleva commits directos: todo cambio, también los pequeños, sale de ella en su propia rama (`feat/tablero`, `fix/captura-al-paso`).
+- Cuando la rama está terminada, se fusiona en `develop` con `--no-ff` y después se borra.
 - No se reescribe historia que ya esté en GitHub.
 
 ## Terminado significa

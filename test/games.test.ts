@@ -33,6 +33,7 @@ test('el final queda guardado y al deshacer se borra', () => {
   const ended = updateGame(createGame(DUO), game, 5);
   assert.deepEqual(ended.result, { winner: 'b', reason: 'checkmate' });
   assert.equal(describeResult(ended.result!, ended.names).title, 'Gana Luis');
+  assert.equal(describeResult(ended.result!, { w: 'Tú', b: 'Tú' }).title, 'Has ganado');
   game.undo();
   const reopened = updateGame(ended, game);
   assert.equal(reopened.result, null);
