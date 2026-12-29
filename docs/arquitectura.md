@@ -106,8 +106,10 @@ En `main.ts`, `rate` valora la jugada recién hecha si la partida es `rated`, y 
 
 - **`course.ts`** tiene los tipos, el temario (`PLAN`) y las cuentas: qué está abierto, dónde está cada peón y qué toca. Cada columna es una lista de `Content` en `WRITTEN`, en orden.
 - **`basics.ts`** es la primera fila, y hay un fichero por columna (`mates.ts`, `tactics.ts`, `attack.ts`…) con sus textos y demostraciones. `build.ts` les pone las posiciones.
-- **`positions.ts`** son las posiciones de Lichess. Las elige `tools/course.ts`; cada regla de `tools/course-rules.ts` comprueba su motivo, porque las etiquetas solas no bastan para enseñar. Lo ya elegido no cambia al añadir una lección.
+- **`positions.ts`** son las posiciones de Lichess. Las elige `tools/course.ts`; cada regla de `tools/course-rules.ts` comprueba su motivo, porque las etiquetas solas no bastan para enseñar. Lo ya elegido no cambia al añadir una lección. Dentro de cada una van de fácil a difícil: las tres primeras son las que llevan ayuda.
 - **`endgames.ts`** son posiciones con una sola jugada que conserva el resultado. Las busca `tools/endgames.ts` y las confirma la tabla de finales de Lichess.
+
+Cada examen de las columnas tiene dieciocho posiciones y saca seis: `examTasks` y `reviewTasks` las reparten en tandas que no comparten ninguna, para que aprobar o repasar no sea recordar la respuesta. `main.ts` pasa a la siguiente tanda en cada intento.
 
 Una posición (`Task`) se resuelve en pasos, propios y del rival alternados. Un paso puede ser una jugada concreta o una condición, como «cualquier jaque»; la lista está en el comentario de `Task`. `matches` da las jugadas que lo cumplen y `wayOn`, una con la que aún se puede llegar al final: así se detecta la que vale por sí sola pero cierra el camino.
 

@@ -1,4 +1,4 @@
-import { BASE, CHAPTERS, COLUMNS, SLIPS, basePassed, isPassed, isUnlocked, lessonKey, matches, pawnRow, wayOn } from '../course/course.ts';
+import { BASE, CHAPTERS, COLUMNS, SLIPS, basePassed, examTasks, isPassed, isUnlocked, lessonKey, matches, pawnRow, wayOn } from '../course/course.ts';
 import type { Chapter, Demo, Learnt, Task } from '../course/course.ts';
 import { parseFen, parseSquare, sameMove } from '../rules/index.ts';
 import type { Color, Move, Square } from '../rules/index.ts';
@@ -234,7 +234,7 @@ export function panelHtml(learnt: Learnt, one: Chapter, due: number, faults: num
   const next = done.indexOf(false);
   const rows = one.lessons.map(({ name }, i) =>
     `<button type="button" class="row" data-lesson="${i}" ${open ? '' : 'disabled'}><b>${name}</b>${done[i] ? '<small>Hecha</small>' : ''}</button>`).join('')
-    + `<button type="button" class="row" data-lesson="exam" ${open ? '' : 'disabled'}><b>Examen</b><small>${passed ? 'Aprobado' : `${one.exam.length} posiciones`}</small></button>`;
+    + `<button type="button" class="row" data-lesson="exam" ${open ? '' : 'disabled'}><b>Examen</b><small>${passed ? 'Aprobado' : `${examTasks(one, 0).length} posiciones`}</small></button>`;
   const why = open ? '' : !base ? 'Se abre al aprobar toda la primera fila.' : `Se abre al aprobar «${CHAPTERS[(one.row - 1) * 8 + one.column]!.name}».`;
   const start = open && !passed
     ? `<button type="button" class="primary" data-lesson="${next < 0 ? 'exam' : next}">${next < 0 ? 'Hacer el examen' : next === 0 ? 'Empezar' : 'Seguir'}</button>` : '';

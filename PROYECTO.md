@@ -198,7 +198,7 @@ Falta comprobar jugando si la dificultad sube al ritmo adecuado para Fran.
 El índice es un tablero: 64 casillas, 64 capítulos. La primera fila es cómo se mueve todo. Encima, cada columna es un tema, de más fácil a más difícil: mates, táctica, ataque, defensa, peones, figuras, estrategia y finales. Un peón marca por dónde se va en cada una y corona al terminarla.
 
 - Un capítulo tiene de 2 a 5 lecciones y un examen. Cada lección lo enseña en el tablero, con una frase por escena; después, tres posiciones con ayuda y otras sin ella. La que se falla sin ayuda vuelve hasta que sale limpia.
-- El examen no dice qué buscar ni da pistas, y permite un fallo. Se puede hacer sin pasar por las lecciones.
+- El examen no dice qué buscar ni da pistas, y permite un fallo. En las columnas saca seis posiciones de dieciocho, distintas en cada intento. Se puede hacer sin pasar por las lecciones.
 - Las columnas se abren al aprobar la primera fila, entera o con una prueba de ocho posiciones.
 - Los capítulos aprobados vuelven a los 1, 3, 7 y 21 días, como las líneas de aperturas.
 - Las posiciones salen de la base de Lichess, y cada lección comprueba su motivo en el tablero. Las de los finales exactos, las fortalezas y los ahogados se buscan con una tabla de finales. La primera fila y todas las demostraciones se escriben a mano, y las de las columnas se comprueban con Stockfish.

@@ -13,7 +13,7 @@ import { Game, formatFen, opposite, parseSan, parseUci, squareName, toUci } from
 import type { Color, Move, PieceType, Square } from '../rules/index.ts';
 import type { Catalog } from '../openings/catalog.ts';
 import { CHALLENGES, PER_WORLD, WORLDS, currentOf, worldOf } from '../challenges/challenges.ts';
-import { CHAPTERS, HELPED, SLIPS, basePassed, chapterOf, isPassed, lessonKey, nextChapter, pawnRow, reviewTasks, skipTasks } from '../course/course.ts';
+import { CHAPTERS, HELPED, SLIPS, basePassed, chapterOf, examTasks, isPassed, lessonKey, nextChapter, pawnRow, reviewTasks, skipTasks } from '../course/course.ts';
 import { ENDINGS } from '../endings/endings.ts';
 import { drillsOf } from '../review/drills.ts';
 import { Reviewer, worstMoves } from '../review/review.ts';
@@ -703,11 +703,15 @@ function pickSquare(to: number): void {
   body().scrollTop = 0;
 }
 
+/** Qué tanda de posiciones sale en el próximo examen o repaso. */
+let round = Math.floor(Math.random() * 1000);
+
 function startLesson(which: number | 'exam'): void {
   const one = CHAPTERS[square!]!;
   if (which === 'exam') {
+    const tasks = examTasks(one, round++);
     runRound({
-      title: 'Examen', tasks: one.exam, helped: 0, exam: true, teach: (next) => void teach(next), onLeave: () => showCourse(),
+      title: 'Examen', tasks, helped: 0, exam: true, teach: (next) => void teach(next), onLeave: () => showCourse(),
       onEnd: (missed) => void (async () => {
         const passed = examPassed(missed);
         const [fresh, base] = [passed && !isPassed(study.course, one), basePassed(study.course)];
@@ -716,7 +720,7 @@ function startLesson(which: number | 'exam'): void {
         showCourse(fresh && one.row > 0 ? one.column : undefined);
         const crowned = fresh && one.row === 7;
         const said = crowned ? ['Peón coronado', 'Has terminado la columna entera.'] : passed ? ['Aprobado', !base && basePassed(study.course) ? 'Ya sabes mover todo: salen los peones.' : 'Volverá a salir dentro de unos días para que no se te olvide.']
-          : ['Casi', `Has fallado ${missed} de ${one.exam.length} y se permite ${SLIPS}. Repasa las lecciones y vuelve a probar.`];
+          : ['Casi', `Has fallado ${missed} de ${tasks.length} y se permite ${SLIPS}. Repasa las lecciones y vuelve a probar.`];
         if (fresh || !passed) await ask(`<h2>${said[0]}</h2><p>${said[1]}</p>`, { ok: 'Seguir' });
       })(),
     });
@@ -763,7 +767,7 @@ function revise(): void {
   if (!id) return showCourse();
   const one = chapterOf(id)!;
   runRound({
-    title: `Repaso: ${one.name}`, tasks: reviewTasks(one, study.course.chapters[id]!.step), helped: 0, exam: true, teach: (next) => void teach(next), onLeave: () => showCourse(),
+    title: `Repaso: ${one.name}`, tasks: reviewTasks(one, round++), helped: 0, exam: true, teach: (next) => void teach(next), onLeave: () => showCourse(),
     onEnd: (missed) => {
       learn(answerChapter(study, id, missed === 0, dayOf()));
       revise();
