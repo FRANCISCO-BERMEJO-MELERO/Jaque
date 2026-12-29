@@ -35,6 +35,7 @@ export interface CourseLesson {
 export interface Content {
   readonly id: string;
   readonly lessons: readonly CourseLesson[];
+  /** Todas las que pueden salir; las de cada intento las elige `examTasks`. */
   readonly exam: readonly Task[];
 }
 /** Una casilla del tablero de aprender. */
@@ -103,11 +104,16 @@ export const nextChapter = (learnt: Learnt): Chapter | undefined => CHAPTERS.fin
 
 /** Una posición de cada capítulo de la primera fila, para quien ya sabe mover. */
 export const skipTasks = (): Task[] => CHAPTERS.slice(0, 8).map(({ exam }) => exam.at(-1)!);
-/** Tres posiciones para repasar un capítulo; en cada repaso salen otras. */
-export function reviewTasks({ lessons, exam }: Chapter, round: number): Task[] {
-  const all = [...exam, ...lessons.flatMap(({ tasks }) => tasks.slice(HELPED))];
-  return [0, 1, 2].map((i) => all[(round * 3 + i) % all.length]!);
+/** Una tanda de `size` posiciones, repartidas de fáciles a difíciles. Dos seguidas no comparten ninguna si hay para dos. */
+function batch(all: readonly Task[], size: number, round: number): Task[] {
+  const batches = Math.max(1, Math.floor(all.length / size));
+  return all.filter((_, i) => i % batches === round % batches).slice(0, size);
 }
+/** Las posiciones de un examen. En cada intento salen otras, para que aprobar no sea recordarlas. */
+export const examTasks = ({ exam }: Chapter, round: number): Task[] => batch(exam, 6, round);
+/** Tres posiciones para repasar un capítulo; en cada repaso salen otras. */
+export const reviewTasks = ({ lessons, exam }: Chapter, round: number): Task[] =>
+  batch([...exam, ...lessons.flatMap(({ tasks }) => tasks.slice(HELPED))], 3, round);
 
 /** Las jugadas legales que cumplen un paso de `Task`. */
 export function matches(position: Position, step: string): Move[] {

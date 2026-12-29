@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHAPTERS, basePassed, isUnlocked, lessonKey, matches, nextChapter, pawnRow, reviewTasks, skipTasks, wayOn } from '../src/course/course.ts';
+import { CHAPTERS, basePassed, examTasks, isUnlocked, lessonKey, matches, nextChapter, pawnRow, reviewTasks, skipTasks, wayOn } from '../src/course/course.ts';
 import type { Learnt, Task } from '../src/course/course.ts';
 import { EMPTY, answerChapter, dueChapters, finishLesson, mergeStudy, readStudy } from '../src/games/study.ts';
 import { Game, parseUci } from '../src/rules/index.ts';
@@ -15,7 +15,7 @@ test('las 64 casillas tienen capítulo y cada posición del curso se puede resol
   assert.equal(CHAPTERS.length, 64);
   assert.equal(new Set(CHAPTERS.map(({ id }) => id)).size, 64);
   for (const { id, lessons, exam } of CHAPTERS.slice(8)) {
-    assert.equal(exam.length, 6, id);
+    assert.equal(exam.length, 18, id);
     for (const { name, tasks } of lessons) assert.ok(tasks.length >= 6, `${id}: ${name}`);
   }
   for (const { id, lessons, exam } of CHAPTERS) for (const { fen, steps } of [...exam, ...lessons.flatMap(({ tasks }) => tasks)]) {
@@ -27,6 +27,16 @@ test('las 64 casillas tienen capítulo y cada posición del curso se puede resol
     }
     assert.equal(steps.length % 2, 1, `${id}: ${fen}`);
   }
+});
+
+test('tres exámenes seguidos de un capítulo no repiten ninguna posición', () => {
+  for (const one of CHAPTERS.slice(8)) {
+    const tries = [7, 8, 9].map((round) => examTasks(one, round));
+    assert.deepEqual(tries.map(({ length }) => length), [6, 6, 6], one.id);
+    assert.equal(new Set(tries.flat()).size, 18, one.id);
+  }
+  // Los de la primera fila son cortos y salen enteros.
+  assert.deepEqual(examTasks(CHAPTERS[0]!, 5), CHAPTERS[0]!.exam);
 });
 
 test('ninguna posición sale dos veces en las columnas', () => {

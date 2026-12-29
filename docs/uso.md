@@ -74,7 +74,7 @@ En **Aprender → Curso** hay un tablero con 64 capítulos, uno por casilla. La 
 
 - **Elegir:** toca una casilla para ver sus lecciones. Con el teclado, muévete con las flechas. Lo amarillo es lo que ya has hecho.
 - **Lecciones:** primero lo explica el tablero y después te toca a ti. Las tres primeras posiciones señalan qué figura mover. Las siguientes no, y la que falles vuelve a salir.
-- **Examen:** sin pistas y con un fallo permitido. Al aprobarlo, el peón de la columna avanza; si llega arriba, corona. Puedes hacerlo sin pasar por las lecciones.
+- **Examen:** seis posiciones, sin pistas y con un fallo permitido. Si lo repites, salen otras. Al aprobarlo, el peón de la columna avanza; si llega arriba, corona. Puedes hacerlo sin pasar por las lecciones.
 - **Ya sé mover:** una prueba de ocho posiciones para saltarte la primera fila.
 - **Tus errores:** al revisar una partida, el botón **Estudiarlo** lleva al capítulo de ese error, y cada capítulo dice cuántos errores de su tema hay en tus partidas.
 - **Repaso:** lo aprobado vuelve al cabo de 1, 3, 7 y 21 días, con tres posiciones por capítulo. El menú dice cuántos tocan hoy.

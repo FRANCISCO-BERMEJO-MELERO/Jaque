@@ -106,7 +106,8 @@ const WISHES: Readonly<Record<string, Wish>> = {
     return [['w', 'p', one], ['w', 'k', close(one, 1)], ['w', 'r', any()], ['b', 'k', at(file(one), 8)], ['b', 'r', any()]];
   }, turn: 'b', result: 'draw', fits: (position, move) => typeOf(position, move) === 'r' && !position.board[move.to] },
 };
-const COUNT = 6;
+/** Los exámenes llevan tres tandas, para que no se repitan. */
+const count = (name: string): number => (name.endsWith('-x') ? 18 : 6);
 
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 async function ask(position: Position): Promise<Answer> {
@@ -150,11 +151,11 @@ export default \`${rows.sort().join('\n')}\`;
 `);
 for (const [name, { place, turn, result, mate, most = 1, fits }] of Object.entries(WISHES)) {
   const found = new Map(rows.filter((row) => row.startsWith(`${name}\t`)).map((row) => row.split('\t').slice(1) as [string, string]));
-  if (found.size >= COUNT) continue;
+  if (found.size >= count(name)) continue;
   let asked = 0;
   // La reflejada enseña lo mismo.
   const seen = new Set(found.keys());
-  while (found.size < COUNT && asked < 260) {
+  while (found.size < count(name) && asked < 400) {
     const men = place();
     const start = men && build(men, turn);
     if (!start || seen.has(formatFen(start))) continue;
@@ -202,5 +203,5 @@ for (const [name, { place, turn, result, mate, most = 1, fits }] of Object.entri
   rows.splice(0, rows.length, ...others, ...[...found].map(([fen, steps]) => [name, fen, steps].join('\t')));
   save();
   console.log(name.padEnd(18), found.size, `con ${asked} preguntas`, [...found].map(([fen, steps]) => `${fen.split(' ')[0]} ${steps}`).join(' ; '));
-  if (found.size < COUNT) process.exitCode = 1;
+  if (found.size < count(name)) process.exitCode = 1;
 }
