@@ -8,6 +8,7 @@ Jaque es una aplicación web para practicar ajedrez contra la máquina y aprende
 
 - Todo funciona en local y sin coste: sin servidor, sin cuentas y sin API de pago. Esto descarta usar Claude dentro de la aplicación.
 - Es para uso personal, con el repositorio público y licencia GPLv3.
+- Se publica en GitHub Pages, desde `main`, y tendrá un subdominio propio.
 - Tiene que estar igual de cuidada en el móvil y en el ordenador.
 - Stockfish es lo único ajeno que se ejecuta en la aplicación, y solo para lo que recoge este documento: rival, pistas y juzgar las jugadas. Todo lo demás lo hacemos nosotros, incluidos la interfaz y el tablero. La única excepción es la tipografía, Barlow, que es libre y no es código.
 - Stockfish es provisional: en el futuro se quitará del todo y lo sustituirá un motor propio (sección 9).
@@ -87,7 +88,7 @@ Del bloque 2 están hechos la valoración de las jugadas, los ejercicios, los re
 
 ### Licencia
 
-Todo el proyecto se publica con GPLv3, igual que Stockfish. El texto está en [LICENSE](LICENSE). Al desplegar la web habrá que incluirlo y dar acceso al código fuente, también al de Stockfish.
+Todo el proyecto se publica con GPLv3, igual que Stockfish. El texto está en [LICENSE](LICENSE). La web publicada lo incluye y enlaza al código fuente, también al de Stockfish, al final de «Personalizar».
 
 ## 5. Bloque 1 en detalle
 
@@ -265,4 +266,3 @@ Hay una primera versión en la rama `feat/motor-propio`, sin conectar a la aplic
 ## 10. Preguntas abiertas
 
 1. Fran pidió «una sección donde pueda ver todas las partidas que he hecho, las…» y el mensaje se cortó. ¿Qué más quería ahí?
-2. ¿Dónde se desplegará? Hace falta una dirección con HTTPS para instalarla en el móvil. De momento, Fran no quiere publicarla.

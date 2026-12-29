@@ -39,7 +39,10 @@ const choices = <K extends string>(part: keyof Settings, texts: Readonly<Record<
 
 export const flipHtml = (): string => `<label class="switch"><input type="checkbox" data-flip ${settings.flip ? 'checked' : ''} /><span>Girar el tablero en cada turno</span></label>`;
 
+const link = (url: string, text: string): string => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+
 export const settingsHtml = (): string => `<h3>Tablero</h3><div class="boards">${keys(BOARDS).map((key) => button('board', key, `<i data-board="${key}"></i><span>${BOARDS[key]}</span>`, 'swatch')).join('')}</div>
   ${matchMedia('(prefers-reduced-motion: reduce)').matches ? '<p>Tu dispositivo pide menos movimiento, así que las animaciones están apagadas.</p>' : ''}
   <h3>Al mover</h3>${choices('move', MOVES)}<h3>Al capturar</h3>${choices('capture', CAPTURES)}
-  <h3>Entre dos</h3>${flipHtml()}`;
+  <h3>Entre dos</h3>${flipHtml()}
+  <h3>Licencia</h3><p class="license">Jaque es software libre, con licencia ${link('stockfish/Copying.txt', 'GPLv3')}: aquí está ${link('https://github.com/FRANCISCO-BERMEJO-MELERO/Jaque', 'su código')}. Incluye ${link('https://github.com/nmrugg/stockfish.js', 'Stockfish')}, con la misma licencia, y la letra Barlow, con licencia ${link('fonts/OFL.txt', 'OFL')}.</p>`;
