@@ -195,6 +195,8 @@ Los dibujos de los botones son símbolos SVG al principio de `index.html`; se pi
 
 **Sin conexión.** El service worker guarda todos los archivos en la primera visita. Solo se registra en la versión compilada. La página se pide a la red para recibir las novedades; lo demás sale de lo guardado.
 
+**Publicación.** Cada `push` a `main` lanza `.github/workflows/pages.yml`, que pasa las pruebas, compila y publica `dist/` en GitHub Pages. Las rutas son relativas, así que funciona igual en una subcarpeta que en un subdominio propio.
+
 ## Pruebas
 
 `npm test` las ejecuta con Node, sin compilar. No dependen del azar ni de Stockfish: usan un `random` fijo y un worker simulado.

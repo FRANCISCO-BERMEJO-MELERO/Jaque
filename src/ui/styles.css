@@ -37,6 +37,8 @@ h1, h2, h3, .score, #status, .plate b { font-weight: 900; line-height: 1; letter
 b { font-weight: 600; }
 small { display: block; font-size: 1rem; }
 fieldset { margin: 0; padding: 0; border: 0; }
+a { color: inherit; }
+.license { padding-bottom: 1rem; }
 .icon { flex: none; width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .figure, .shade { display: block; width: 100%; height: 100%; pointer-events: none; }
 

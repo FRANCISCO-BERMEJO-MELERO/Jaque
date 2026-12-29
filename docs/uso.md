@@ -165,12 +165,15 @@ Se abre desde el menú, o en plena partida en el ordenador, y se recuerda. Desde
 - **Al mover.** Cada figura a su manera, deslizarse, saltar o sin animación.
 - **Al capturar.** Partirse, salir volando, hacerse añicos o desvanecerse.
 - **Entre dos.** Si el tablero gira en cada turno.
+- **Licencia.** Al final, el enlace al código y a las licencias.
 
 Si el dispositivo pide menos movimiento, no se anima nada.
 
 ## En el móvil
 
 ![El menú en un tamaño de móvil](capturas/movil.jpg)
+
+Lo más cómodo es abrir la web publicada e instalarla en la pantalla de inicio: funciona también sin conexión. Las partidas y el progreso se guardan en cada dispositivo y en cada dirección. Para llevarlos de una a otra, usa la copia.
 
 Por wifi, sin HTTPS, se puede jugar y guardar, pero no usarla sin conexión: el navegador solo lo permite con una dirección segura.
 
