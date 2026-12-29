@@ -233,7 +233,7 @@ async function giveUp(kind: 'resign' | 'draw'): Promise<void> {
   const mine = turn;
   const loser = saved.mode === 'duo' ? game.position.turn : saved.color;
   const answer = kind === 'resign'
-    ? await ask(`<h2>¿Abandona ${escape(saved.names[loser])}?</h2><p>La partida contará como perdida.</p>`, { yes: 'Abandonar', no: 'Seguir jugando' })
+    ? await ask(`<h2>${saved.mode === 'duo' ? `¿Abandona ${escape(saved.names[loser])}?` : '¿Abandonas?'}</h2><p>La partida contará como perdida.</p>`, { yes: 'Abandonar', no: 'Seguir jugando' })
     : await ask(`<h2>¿Tablas?</h2><p>${escape(saved.names[loser])} propone tablas. ${escape(saved.names[opposite(loser)])}, ¿las aceptas?</p>`, { yes: 'Aceptar', no: 'Seguir jugando' });
   if (answer !== 'yes' || mine !== turn || !saved) return;
   leave();
@@ -842,7 +842,7 @@ function plate(color: Color): void {
   write(element, `${shadeHtml(shade)}<b style="--letters:${Math.max(name.length, 4)}"><span>${escape(name)}</span></b>${name === capital(SIDES[color]) ? '' : `<small>${capital(SIDES[color])}</small>`}`
     + `<span class="captured" role="img" aria-label="${pieces.length ? `Ha capturado: ${pieces.map((type) => PIECE_NAMES[type]).join(', ')}` : 'Sin capturas'}">`
     + `${pieces.map((type) => figureHtml(type, opposite(color))).join('')}${lead > 0 ? `<i>+${lead}</i>` : ''}</span>`);
-  element.classList.toggle('active', !over() && replay === null && game.position.turn === color);
+  element.classList.toggle('active', !over() && game.status.kind === 'playing' && replay === null && game.position.turn === color);
 }
 
 /** Qué pasa en la partida, dicho a quien la juega. */

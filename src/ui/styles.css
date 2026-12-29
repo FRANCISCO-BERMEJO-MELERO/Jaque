@@ -156,7 +156,7 @@ body:not([data-tone='menu']) .inside { opacity: 0; visibility: hidden; }
 .players input { display: block; width: 100%; padding: 0.1em 0; border: 0; border-bottom: 3px solid var(--fg); border-radius: 0; background: none; font-weight: 900; font-size: clamp(1.7rem, 4vw, 3.4rem); letter-spacing: -0.045em; line-height: 1.2; }
 .players input:focus-visible { outline: none; border-bottom-color: var(--red); }
 .players input::placeholder { color: inherit; opacity: 0.4; }
-.players button { position: absolute; left: 50%; top: 2rem; z-index: 1; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-left: -1.75rem; background: var(--red); color: #fff; }
+.players button { position: absolute; left: 50%; bottom: -2.4rem; z-index: 1; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; margin-left: -1.75rem; background: var(--red); color: #fff; }
 .players button .icon { transform: rotate(90deg); }
 
 /* Tablero */
@@ -210,6 +210,7 @@ body:not([data-screen='play']) #play { display: none; }
 .plate.active b span::after { transform: none; }
 .captured { display: flex; align-items: center; height: 2rem; padding-left: 0.5rem; }
 .captured .figure { flex: 0 1 1.75rem; height: 1.75rem; margin-left: -0.5rem; }
+.captured i:first-child { margin-left: -0.5rem; }
 .captured i { margin-left: 0.4rem; font-style: normal; font-weight: 600; }
 #mine, #theirs { grid-row: 2; display: flex; flex-direction: column; padding-top: 0.9rem; }
 [data-own='w'] #mine, [data-own='b'] #theirs { grid-column: 1; padding-left: 2.5rem; }
@@ -250,7 +251,7 @@ body:not([data-screen='play']) #play { display: none; }
 .worst button { min-height: 2.3rem; padding: 0 0.6rem; box-shadow: inset 0 0 0 2px var(--fg); font-weight: 600; }
 .worst [aria-current] { background: var(--fg); color: var(--bg); }
 .book { color: var(--soft); }
-#chart { flex: none; position: relative; height: 4rem; margin-top: 0.8rem; background: var(--ink); box-shadow: 0 0 0 2px var(--fg); cursor: pointer; }
+#chart { flex: none; position: relative; height: 3.2rem; margin-top: 0.7rem; background: var(--ink); box-shadow: 0 0 0 2px var(--fg); cursor: pointer; }
 #chart svg { display: block; width: 100%; height: 100%; }
 #chart path { fill: var(--paper); }
 #chart line { stroke: var(--red); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -260,6 +261,7 @@ body:not([data-screen='play']) #play { display: none; }
 #chart small { position: absolute; left: 0; top: 0; padding: 0 0.4rem; background: var(--red); color: #fff; font-size: 0.85rem; }
 /* Con la valoración a la vista, la figura cede su sitio. */
 .noted .plate > .shade { width: 3rem; height: 3rem; }
+.noted .captured:empty { height: 0.4rem; }
 
 /* Retos: un camino que se sube, con un color por mundo. */
 [data-tone][data-screen='challenges'] #page { right: 0; padding-right: 0; }
@@ -272,7 +274,8 @@ body:not([data-screen='play']) #play { display: none; }
 /* En el reto final, el rey asoma por el mundo de arriba. */
 .world:has(.walker) { z-index: 1; }
 .world:nth-child(odd) { --bg: var(--paper); --fg: var(--ink); --rule: #c9c3b4; --soft: #57524a; }
-.world > .shade { position: absolute; left: -4rem; bottom: 0; width: 34rem; height: 34rem; opacity: 0.1; }
+/* El dibujo deja un hueco bajo la peana: se baja y se recorta para que la figura se apoye en el borde de su mundo. */
+.world > .shade { --size: 34rem; position: absolute; left: -4rem; bottom: calc(var(--size) * -0.17); width: var(--size); height: var(--size); clip-path: inset(0 0 17% 0); opacity: 0.1; }
 .gate { position: sticky; top: 0; align-self: start; padding: 2rem 0; }
 .gate h3 { margin: 0.1em 0 0.25em; font-size: clamp(3rem, 7vw, 6.5rem); }
 .gate p { font-size: 1.25rem; }
@@ -298,8 +301,12 @@ body:not([data-screen='play']) #play { display: none; }
 .stars { display: inline-flex; gap: 0.15rem; }
 .stars i { width: 1em; height: 1em; background: var(--rule); clip-path: polygon(50% 0, 62% 35%, 98% 35%, 69% 57%, 79% 92%, 50% 71%, 21% 92%, 31% 57%, 2% 35%, 38% 35%); }
 .stars .on { background: var(--fg); }
-.world .stars { position: absolute; top: 2rem; left: 0; padding: 0.15rem 0.2rem; background: var(--bg); transform: translateX(-50%); }
-.world .boss + .stars { top: 2.8rem; }
+/* Dentro de la casilla, para que no tapen el camino. */
+.node .stars { font-size: 0.85rem; gap: 0.1rem; }
+.node .stars i { background: currentColor; }
+.node .stars i:not(.on) { opacity: 0.3; }
+.node.done { align-content: center; line-height: 1; }
+.node.done .shade { width: 3rem; height: 3rem; }
 #verdict .stars { font-size: 2.6rem; }
 #verdict .stars .on { background: var(--yellow); animation: star 420ms cubic-bezier(.2, 1.6, .4, 1) backwards; }
 #verdict .stars i:nth-child(2) { animation-delay: 160ms; }
@@ -313,6 +320,7 @@ body:not([data-screen='play']) #play { display: none; }
 [data-screen='course'] #page h2 { margin-bottom: 1rem; }
 .panel { overflow-y: auto; padding: 0 0.5rem 1rem 0; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 .panel h3 { margin: 0.1em 0 0.35em; font-size: clamp(2.2rem, 4.2vw, 4rem); padding-bottom: 0.06em; }
+.panel > p:not(.where) { margin-bottom: 0.7rem; }
 .panel .where { color: var(--soft); font-weight: 600; }
 .panel > .primary { margin: 0.4rem 0 1.2rem; }
 .panel .row b { font-size: 1.3rem; }
@@ -341,6 +349,7 @@ body:not([data-screen='play']) #play { display: none; }
 .steps { align-items: center; gap: 0; margin: 0.6rem 0; }
 .steps span { color: var(--soft); }
 .steps div + button { margin-right: 0.5rem; }
+.steps span { margin-right: 0.25rem; }
 .steps button { min-height: 2.4rem; padding: 0 0.45rem; font-weight: 600; }
 .practice .link { margin-right: 0.8rem; }
 .practice [data-practice='w'] { background: var(--paper); color: var(--ink); }
@@ -426,6 +435,7 @@ body:not([data-screen='play']) #play { display: none; }
 .games [data-book]:empty { display: none; }
 .games :is([data-delete], [data-export]) { display: grid; place-items: center; height: 2.75rem; }
 .games .pending { padding: 0 0.4rem 0 1rem; border: 0; background: #fff; color: var(--ink); }
+.games .pending + .pending { border-top: 2px solid #d9d4c8; }
 .games .pending .score { font-size: 1.7rem; }
 @media (hover: hover) { .games .open:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; } }
 .transfer { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; margin-top: 1.4rem; }
@@ -443,7 +453,7 @@ body:not([data-screen='play']) #play { display: none; }
 #ask { width: min(32rem, calc(100% - 2rem)); padding: 1.8rem; border: 0; border-top: 0.8rem solid var(--red); background: var(--bg); color: var(--fg); }
 #ask[open] { animation: rise 260ms cubic-bezier(.2, .8, .2, 1); }
 #ask::backdrop { background: rgb(27 27 27 / 60%); }
-#ask h2 { font-size: 2.7rem; padding-bottom: 0.1em; }
+#ask h2 { font-size: min(2.7rem, 12vw); padding-bottom: 0.1em; }
 #ask p { margin-top: 0.7rem; font-size: 1.15rem; }
 .answers { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.6rem; margin-top: 1.6rem; }
 .promotion .answers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 3px solid var(--fg); }
@@ -490,7 +500,6 @@ body:not([data-screen='play']) #play { display: none; }
   #foe { margin: 0.5rem 0; font-size: 1rem; }
   .levels .shade { width: 3rem; margin-bottom: 0; }
   .players .shade { display: none; }
-  .players button { top: 0.4rem; }
   .sides label { min-height: 2.75rem; }
   .launch { padding-top: 0; }
   .launch > div { gap: 0.3rem; }
@@ -520,7 +529,7 @@ body:not([data-screen='play']) #play { display: none; }
   .filters { gap: 0.35rem; }
   .filters button { padding: 0 0.55rem; }
   .next { margin-right: calc(-1 * var(--edge)); scrollbar-width: none; }
-  :root { --foot: 3.75rem; --strip: 6.5rem; --edge: 1rem; --board: min(100vw, 46dvh); }
+  :root { --foot: 3.75rem; --strip: 6.5rem; --edge: 1rem; --board: min(100vw, 47dvh); }
   body { --cut: calc((100dvh - var(--foot)) * 0.6); }
   [data-tone='menu'][data-half='black'] { --cut: calc((100dvh - var(--foot)) * 0.4); }
   [data-tone='white'] { --cut: calc(100dvh - var(--strip)); }
@@ -529,7 +538,9 @@ body:not([data-screen='play']) #play { display: none; }
   #red h1 { font-size: 1.6rem; }
   #red nav { gap: clamp(0.6rem, 3.4vw, 2rem); }
   #red nav button { font-size: clamp(0.85rem, 3.7vw, 1.2rem); }
-  .giant { --size: min(46vh, 92vw); bottom: auto; top: 0; transform-origin: 100% 0; left: auto; right: -20vw; }
+  .giant { --size: min(36vh, 72vw); bottom: auto; top: 0; transform-origin: 100% 0; left: auto; right: -16vw; }
+  /* Aquí el menú es más largo y el morro taparía el texto. */
+  [data-half='black'] #black .giant { right: -32vw; }
   #white .giant, [data-tone='black'] #white .giant { transform: translateY(calc(var(--cut) - var(--size) * 0.87)); }
   [data-half='black'] #white .giant { transform: translateY(calc(var(--cut) - var(--size) * 0.72)) scale(0.8); }
   #black .giant, [data-half='white'] #black .giant { transform: translateY(calc(100dvh - var(--foot) - var(--cut) - var(--size) * 0.87)); }
@@ -539,6 +550,7 @@ body:not([data-screen='play']) #play { display: none; }
   .inside h2 { --big: min(22.5vw, 13vh); }
   .inside nav { gap: 0.35rem; margin-top: 0.8rem; }
   .inside nav button { font-size: 1.25rem; }
+  .inside nav small { margin: 0.1rem 0 0.45rem; }
   .tag { bottom: auto; right: 0; width: auto; height: var(--strip); padding: 0 1rem; writing-mode: horizontal-tb; font-size: 3rem; line-height: var(--strip); }
 
   #page, [data-tone='white'] #page, :is([data-tone='black'], [data-tone='red']) #page { left: 0; right: 0; padding: 0.4rem 1rem 0; }
@@ -559,7 +571,9 @@ body:not([data-screen='play']) #play { display: none; }
   .panel h3 { font-size: 2.4rem; }
   /* El cartel de cada mundo va al pie de su camino, que es por donde se entra. */
   .world { --step: 5.5rem; display: flex; flex-direction: column-reverse; gap: 0; }
-  .world > .shade { left: auto; right: -5rem; width: 22rem; height: 22rem; }
+  .world > .shade { --size: 22rem; left: auto; right: -5rem; }
+  /* El cartel separa los caminos: cada uno acaba en su casilla y no a medio trazo. */
+  .world ol > svg { clip-path: inset(calc(var(--step) / 2) 0); }
   .gate { position: static; align-self: stretch; padding: 1.2rem 0 1.6rem; }
   .gate h3 { font-size: 3.6rem; }
   /* La lista necesita todo el alto. */
@@ -574,9 +588,9 @@ body:not([data-screen='play']) #play { display: none; }
   .sides label { min-height: 3.3rem; font-size: 1.05rem; }
   #new .primary { font-size: min(14vw, 4rem); min-height: 1.5em; }
   .players { grid-template-columns: 1fr; }
-  .players label { padding: 0.8rem 1rem 1.1rem; }
+  .players label { padding: 0.8rem 1rem 1.6rem; }
   .players .shade { float: right; width: min(5.5rem, 13vh); margin: 0; }
-  .players button { left: auto; right: 7.5rem; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem 0 0; }
+  .players button { left: auto; right: 7.5rem; top: 50%; bottom: auto; width: 2.6rem; height: 2.6rem; margin: -1.3rem 0 0; }
   .players button .icon { transform: none; }
   .games .open { grid-template-columns: 4.9rem minmax(0, 1fr); }
   .games .score, .games .pending .score { font-size: 1.45rem; }
@@ -604,6 +618,8 @@ body:not([data-screen='play']) #play { display: none; }
   #moves { order: 2; flex: none; display: flex; align-items: center; height: var(--moves); margin-bottom: var(--board); padding: 0 1rem; overflow: auto hidden; border: 0; color: var(--fg); scrollbar-width: none; }
   #moves:empty { display: flex; }
   #moves > * { flex: none; min-height: 1.9rem; padding: 0 0.35rem; border: 0; align-content: center; }
+  #moves > span { margin-right: 0.25rem; padding: 0; }
+  #moves > button + span { margin-left: 0.7rem; }
   #exits { position: absolute; right: 1rem; top: 0; height: var(--plate); align-items: center; margin: 0; padding: 0; color: var(--fg); }
   #exits [data-go='settings'] { display: none; }
   #exits button { font-size: 1.1rem; }
@@ -634,8 +650,13 @@ body:not([data-screen='play']) #play { display: none; }
   .draw .shade { right: -8vw; bottom: calc(var(--strip) - 2vh); }
 }
 @media (orientation: portrait) and (min-width: 40rem) { html { font-size: clamp(18px, 2.5vw, 26px); } }
+/* Sin sitio para las barras: las cifras ya lo dicen. */
+@media (orientation: portrait) and (max-width: 40rem) { .results :is(th, td):nth-child(2), .results thead i { display: none; } }
 @media (orientation: portrait) and (max-width: 24rem) {
   #red { padding: 0 0.7rem; }
+  .plate b { font-size: clamp(0.95rem, 100cqi / var(--letters), 2.1rem); }
+  .captured:not(:empty) { min-width: 2.8rem; }
+  .captured i { flex: none; }
   #red h1 { font-size: 1.35rem; }
   /* Los dos botones, uno sobre otro, para dejar sitio al texto. */
   .games li { grid-template-columns: minmax(0, 1fr) 2.75rem; }
@@ -652,7 +673,8 @@ body:not([data-screen='play']) #play { display: none; }
   .inside nav { gap: 0; margin-top: 0.4rem; }
   .inside nav button { min-height: 2.5rem; font-size: 1.15rem; }
   #page h2 { margin-bottom: 0.6rem; font-size: 10.8vw; }
-  .players label { padding: 0.5rem 0.8rem 0.8rem; }
+  .players label { padding: 0.3rem 0.8rem 1.4rem; }
+  .players button { width: 2.4rem; height: 2.4rem; margin-top: -1.2rem; }
   .players .shade { width: 4rem; }
   .ending .shade { opacity: 0.12; }
   #foe { margin: 0.6rem 0; font-size: 1rem; }

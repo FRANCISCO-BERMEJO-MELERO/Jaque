@@ -23,7 +23,7 @@ export function mapHtml(stars: Stars): string {
       const { id } = CHALLENGES[index]!;
       const [open, own, boss] = [isOpen(stars, index), stars[id] ?? 0, step === PER_WORLD - 1];
       const label = `${boss ? 'Reto final' : `Reto ${step + 1}`} del mundo ${world + 1}${own ? `, ${own} de ${MAX_STARS} estrellas` : open ? '' : ', cerrado'}`;
-      return `<li style="--x:${across(index).toFixed(1)};--y:${up(step)}"><button type="button" class="node${boss ? ' boss' : ''}${own ? ' done' : ''}" data-challenge="${index}" aria-label="${label}" ${open ? '' : 'disabled'}${index === current ? ' aria-current="step"' : ''}>${boss ? shadeHtml(piece) : step + 1}</button>${own ? starsHtml(own) : ''}${index === current ? `<span class="walker" aria-hidden="true">${figureHtml('k', 'w')}</span>` : ''}</li>`;
+      return `<li style="--x:${across(index).toFixed(1)};--y:${up(step)}"><button type="button" class="node${boss ? ' boss' : ''}${own ? ' done' : ''}" data-challenge="${index}" aria-label="${label}" ${open ? '' : 'disabled'}${index === current ? ' aria-current="step"' : ''}>${boss ? shadeHtml(piece) : `<span>${step + 1}</span>`}${own ? starsHtml(own) : ''}</button>${index === current ? `<span class="walker" aria-hidden="true">${figureHtml('k', 'w')}</span>` : ''}</li>`;
     }).join('');
     return `<section class="world">${shadeHtml(piece)}<div class="gate"><p>Mundo ${world + 1}. ${difficulty}</p><h3>${name}</h3><p>${goal}</p><p class="won">${won} de ${PER_WORLD * MAX_STARS} estrellas</p></div>
       <ol style="--steps:${PER_WORLD}"><svg viewBox="0 0 100 ${PER_WORLD}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${road(0, CHALLENGES.length - 1)}" /><polyline class="walked" points="${road(0, current)}" /></svg>${nodes}</ol></section>`;
