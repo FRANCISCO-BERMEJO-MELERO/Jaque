@@ -470,7 +470,8 @@ body:not([data-screen='play']) #play { display: none; }
 #ask.w { --from: -100%; }
 #ask.b { --from: 100%; }
 #ask.draw { --from: 0, 100%; background: linear-gradient(90deg, var(--paper) calc(100% - var(--strip)), var(--ink) 0); }
-@keyframes sweep { from { transform: translate(var(--from)); } }
+/* Mientras se mueve, la figura fija cuenta como contenido y saldría una barra de desplazamiento. */
+@keyframes sweep { from { transform: translate(var(--from)); overflow: hidden; } to { overflow: hidden; } }
 .ending form { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 100%; padding: 2rem 0; }
 .ending form > * { animation: rise 460ms cubic-bezier(.2, .8, .2, 1) 330ms backwards; }
 .ending .shade { position: fixed; right: -6vmin; bottom: -15vmin; width: min(96vh, 50vw); height: min(96vh, 50vw); }
