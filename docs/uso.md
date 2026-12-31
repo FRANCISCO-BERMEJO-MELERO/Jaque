@@ -173,7 +173,7 @@ Si el dispositivo pide menos movimiento, no se anima nada.
 
 ![El menú en un tamaño de móvil](capturas/movil.jpg)
 
-Lo más cómodo es abrir la web publicada e instalarla en la pantalla de inicio: funciona también sin conexión. Las partidas y el progreso se guardan en cada dispositivo y en cada dirección. Para llevarlos de una a otra, usa la copia.
+Lo más cómodo es abrir [jaque.franbermejo.dev](https://jaque.franbermejo.dev) e instalarla en la pantalla de inicio: funciona también sin conexión. Las partidas y el progreso se guardan en cada dispositivo y en cada dirección. Para llevarlos de una a otra, usa la copia.
 
 Por wifi, sin HTTPS, se puede jugar y guardar, pero no usarla sin conexión: el navegador solo lo permite con una dirección segura.
 

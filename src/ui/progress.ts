@@ -12,7 +12,7 @@ const decimal = (value: number): string => new Intl.NumberFormat('es', { maximum
 const errorsText = (count: number): string => (count === 0 ? 'Sin errores' : `${count} ${count === 1 ? 'error' : 'errores'}`);
 
 /** Lo que se lee al señalar una columna. */
-export const columnText = ({ errors, level, created }: GameErrors): string =>
+const columnText = ({ errors, level, created }: GameErrors): string =>
   `${errorsText(errors)} contra ${LEVELS[level].name}, el ${new Intl.DateTimeFormat('es', { day: 'numeric', month: 'long' }).format(created)}`;
 
 export function progressHtml({ levels, games, unrated }: Progress, drills: { readonly solved: number; readonly total: number }, study: Study): string {

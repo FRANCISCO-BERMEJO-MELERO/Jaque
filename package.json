@@ -2,6 +2,9 @@
   "name": "jaque",
   "version": "0.1.0",
   "private": true,
+  "description": "Ajedrez contra la máquina o entre dos, para aprender de tus errores",
+  "homepage": "https://jaque.franbermejo.dev",
+  "repository": "github:FRANCISCO-BERMEJO-MELERO/Jaque",
   "license": "GPL-3.0-only",
   "type": "module",
   "engines": {

@@ -27,7 +27,7 @@ function offset(from: Square, [file, rank]: Step): Square | null {
   return toFile < 0 || toFile > 7 || toRank < 0 || toRank > 7 ? null : toRank * 8 + toFile;
 }
 
-export function findKing(position: Position, color: Color): Square {
+function findKing(position: Position, color: Color): Square {
   return position.board.findIndex((piece) => piece?.type === 'k' && piece.color === color);
 }
 
