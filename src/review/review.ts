@@ -20,7 +20,7 @@ export interface Mark {
 }
 
 /** Desde cuántos puntos perdidos se pasa a cada categoría. */
-export const LIMITS = { good: 2, inaccuracy: 6, mistake: 12, blunder: 20 } as const;
+const LIMITS = { good: 2, inaccuracy: 6, mistake: 12, blunder: 20 } as const;
 const QUICK = 400;
 /** Un error grave se comprueba con cuatro veces más tiempo antes de decirlo. */
 const SLOW = QUICK * 4;

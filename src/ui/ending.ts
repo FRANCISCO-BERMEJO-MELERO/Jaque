@@ -19,7 +19,7 @@ const ENOUGH = 15;
 const GOALS: Readonly<Record<Ending['goal'], string>> = { mate: 'Da mate.', crown: 'Corona el peón sin perderlo.', draw: `Consigue tablas o aguanta ${ENOUGH} jugadas.` };
 
 /** Si la valoración, vista por la máquina, dice que el objetivo se ha perdido. */
-export const isLost = (goal: Ending['goal'], chance: number): boolean => (goal === 'draw' ? chance > 75 : chance > 30);
+const isLost = (goal: Ending['goal'], chance: number): boolean => (goal === 'draw' ? chance > 75 : chance > 30);
 
 /** Un final contra la mejor defensa. Avisa en cuanto se escapa el resultado. */
 export class EndingLesson implements Lesson {
